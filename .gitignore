@@ -1,0 +1,12 @@
+# artefatos de build
+build/
+release/
+build-log.txt
+packaging/versao.txt
+__pycache__/
+*.pyc
+# arquivos que não fazem parte do Selecktus (gerados por outras sessões nesta pasta)
+*.png
+!web/*.png
+*.luau
+animated_pets.py

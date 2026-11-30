@@ -1,0 +1,41 @@
+﻿SELECKTUS — Claude Code e OpenAI Codex no mesmo chat
+=====================================================
+
+INSTALAR
+1. Execute Selecktus-Setup-<versão>-x64.exe. Não precisa de administrador: ele instala só para o seu usuário.
+   O instalador não é assinado digitalmente. Se o Windows SmartScreen avisar, clique em "Mais informações"
+   e depois em "Executar assim mesmo".
+2. Abra pelo Menu Iniciar > Selecktus. O app abre numa janela própria do Microsoft Edge, que já vem no Windows.
+3. Para remover: Configurações > Aplicativos > Selecktus > Desinstalar.
+   Seu histórico fica em %APPDATA%\Selecktus. Apague essa pasta se quiser limpar tudo.
+
+PRIMEIRO USO
+O Selecktus não traz contas nem credenciais. Cada pessoa usa as próprias contas pelos CLIs oficiais.
+Na barra do topo, uma pílula por agente mostra separadamente se ele está INSTALADO e se tem LOGIN.
+Clique nela para ver os detalhes. O botão "Fazer login" abre o fluxo oficial num terminal.
+
+  Claude Code (Anthropic)
+    Instalar:  https://docs.claude.com/pt-BR/docs/claude-code/setup
+               (PowerShell: irm https://claude.ai/install.ps1 | iex)
+    Login:     claude auth login    (ou /login dentro de "claude")
+
+  OpenAI Codex
+    Instalar:  https://developers.openai.com/codex/cli  (ou o app Codex para Windows)
+               (com Node.js: npm install -g @openai/codex)
+    Login:     codex login
+
+Basta um dos dois para usar os modos "Só Claude" ou "Só Codex". O modo "Trabalhar juntos" usa os dois.
+Depois de instalar ou fazer login, clique em "Verificar de novo".
+
+COMO USAR
+1. Escolha a pasta do projeto ("Escolher…").
+2. Escolha o modo: Só Claude, Só Codex ou Trabalhar juntos. No modo juntos, por padrão o Claude planeja e revisa,
+   e o Codex implementa e testa. Use "⇄ Inverter" para trocar os papéis.
+3. Descreva a tarefa e envie com Ctrl+Enter. Acompanhe na nuvem neural e clique numa etapa para ver os detalhes.
+   Aprovações aparecem como cartões na conversa. "Parar" interrompe e "Retomar" continua do último ponto salvo.
+
+ROBLOX STUDIO E BLENDER (opcional)
+Os agentes usam essas ferramentas via MCP, se estiverem configuradas nos CLIs de cada pessoa:
+  - Roblox Studio: abra o place e ative o MCP do Studio.
+  - Blender: abra o Blender e conecte o add-on MCP (porta 9876).
+A gaveta de status mostra quais servidores MCP cada CLI enxerga.

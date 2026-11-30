@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Selecktus</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="topo">
+  <div class="marca"><img src="icon.svg" alt=""><span>Selecktus</span><small id="versao"></small></div>
+  <div class="pasta">
+    <span class="rotulo">Pasta do projeto</span>
+    <input id="pasta" type="text" placeholder="C:\caminho\do\projeto" spellcheck="false">
+    <button id="btn-pasta" class="sec" title="Escolher pasta">Escolher…</button>
+  </div>
+  <div class="modos" role="radiogroup" aria-label="Modo">
+    <button data-modo="claude" role="radio">Só Claude</button>
+    <button data-modo="codex" role="radio">Só Codex</button>
+    <button data-modo="juntos" role="radio">Trabalhar juntos</button>
+  </div>
+  <div id="papeis" class="papeis">
+    <span><b id="papel-plan">Claude</b> planeja e revisa</span>
+    <button id="btn-inverter" class="sec mini" title="Inverter papéis">⇄ Inverter</button>
+    <span><b id="papel-impl">Codex</b> implementa e testa</span>
+    <label title="Rodadas automáticas de correção">Correções <select id="max-corr"><option>0</option><option selected>1</option><option>2</option><option>3</option></select></label>
+  </div>
+  <div class="status" id="status-pills"></div>
+</header>
+
+<main class="areas">
+  <section class="painel conversa">
+    <div class="cab"><h2>Conversa</h2>
+      <div class="acoes-cab">
+        <select id="historico" title="Tarefas anteriores"><option value="">Tarefas anteriores…</option></select>
+        <button id="btn-nova" class="sec mini" title="Nova conversa">Nova</button>
+      </div>
+    </div>
+    <div id="mensagens" class="mensagens" aria-live="polite"></div>
+    <div id="ao-vivo" class="ao-vivo" hidden></div>
+    <form id="form" class="entrada">
+      <textarea id="texto" rows="3" placeholder="Descreva a tarefa… (Ctrl+Enter envia)"></textarea>
+      <div class="botoes">
+        <button type="submit" id="btn-enviar">Enviar</button>
+        <button type="button" id="btn-parar" class="perigo" disabled>Parar</button>
+        <button type="button" id="btn-retomar" class="sec" hidden>Retomar</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="painel grafo">
+    <div class="cab"><h2>Grafo de execução</h2><span id="tarefa-status" class="chip"></span></div>
+    <div class="grafo-wrap"><canvas id="nuvem" aria-hidden="true"></canvas><svg id="svg" aria-label="Grafo de execução: etapas da tarefa"></svg>
+      <div id="grafo-vazio" class="vazio">Envie um pedido para ver as etapas acenderem aqui.</div>
+    </div>
+    <div class="legenda">
+      <span class="lg na_fila">na fila</span><span class="lg em_execucao">em execução</span><span class="lg concluido">concluído</span>
+      <span class="lg bloqueado">bloqueado</span><span class="lg erro">erro</span><span class="lg pulado">pulado</span>
+      <span class="lg ag claude" title="Halo e pulsos do Claude">Claude</span><span class="lg ag codex" title="Halo e pulsos do Codex">Codex</span>
+    </div>
+  </section>
+
+  <section class="painel detalhes">
+    <div class="cab"><h2>Detalhes da etapa</h2></div>
+    <div id="detalhe" class="detalhe"><p class="dica">Clique num nó do grafo para ver o agente, o contexto recebido, a saída, os arquivos alterados e os testes.</p></div>
+  </section>
+</main>
+
+<div id="gaveta" class="gaveta" hidden>
+  <div class="gaveta-corpo">
+    <div class="cab"><h2>Agentes e ferramentas</h2><div><button id="btn-recheck" class="sec mini">Verificar de novo</button> <button id="btn-fechar" class="sec mini">Fechar</button></div></div>
+    <div id="status-detalhe"></div>
+  </div>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="nuvem.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

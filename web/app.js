@@ -1,0 +1,308 @@
+"use strict";
+// Selecktus — interface. Todo texto vindo dos agentes entra via textContent (sem HTML injetado).
+
+const params = new URLSearchParams(location.search);
+const TOKEN = params.get("t") || sessionStorage.getItem("selecktus-token") || "";
+sessionStorage.setItem("selecktus-token", TOKEN);
+if (params.get("t")) history.replaceState(null, "", "/");
+
+const S = { config: {}, status: {}, tarefa: null, mensagens: [], sel: null, detalhe: null, tarefas: [] };
+const NOME = { claude: "Claude", codex: "Codex", voce: "Você", selecktus: "Selecktus" };
+const ESTADO = { na_fila: "na fila", em_execucao: "em execução", concluido: "concluído", bloqueado: "bloqueado", erro: "erro", pulado: "pulado" };
+const COR = { na_fila: "#6b7796", em_execucao: "#45b6ff", concluido: "#3ddc84", bloqueado: "#ffc145", erro: "#ff5d6c", pulado: "#3a4561" };
+const COR_AG = { claude: "#ff9a5a", codex: "#3ee0b0", voce: "#9fb3ff", selecktus: "#c08bff" };
+const ICONE = { pedido: "✎", planejar: "☰", implementar: "⚒", testar: "⚗", revisar: "◉", corrigir: "↻", entregar: "➤" };
+const FERR = { roblox: "Roblox Studio", blender: "Blender" };
+const TSTATUS = { executando: "em execução", aguardando: "aguardando você", pausada: "pausada", interrompida: "interrompida", concluida: "concluída", erro: "erro" };
+
+const $ = (s) => document.querySelector(s);
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v; else if (k === "text") e.textContent = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return e;
+}
+const SVGNS = "http://www.w3.org/2000/svg";
+function sv(tag, attrs = {}, ...kids) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs)) if (v != null) { if (k === "text") e.textContent = v; else e.setAttribute(k, v); }
+  for (const c of kids.flat()) if (c) e.append(c);
+  return e;
+}
+const hora = (ts) => new Date(ts * 1000).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+
+async function api(path, body = {}) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Selecktus-Token": TOKEN }, body: JSON.stringify(body) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { toast(d.erro || "Erro " + r.status); throw new Error(d.erro); }
+  return d;
+}
+function toast(t) { const e = $("#toast"); e.textContent = t; e.hidden = false; clearTimeout(e._t); e._t = setTimeout(() => (e.hidden = true), 5000); }
+
+// ------------------------------------------------------------------ topo
+function renderTopo() {
+  const c = S.config;
+  if (document.activeElement !== $("#pasta")) $("#pasta").value = c.pasta || "";
+  document.querySelectorAll(".modos button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.modo === c.modo)));
+  $("#papeis").style.display = c.modo === "juntos" ? "flex" : "none";
+  const impl = c.implementador || "codex", plan = impl === "codex" ? "claude" : "codex";
+  $("#papel-impl").textContent = NOME[impl]; $("#papel-impl").className = impl;
+  $("#papel-plan").textContent = NOME[plan]; $("#papel-plan").className = plan;
+  $("#max-corr").value = String(c.max_correcoes ?? 1);
+}
+function renderPills() {
+  const box = $("#status-pills"); box.replaceChildren();
+  const clis = S.status.clis || {};
+  for (const a of ["claude", "codex"]) {
+    const st = clis[a];
+    let cls = "", txt = NOME[a] + ": verificando…";
+    if (st) {
+      if (!st.instalado) { cls = "er"; txt = NOME[a] + ": não instalado"; }
+      else if (!st.autenticado) { cls = "av"; txt = NOME[a] + ": instalado · sem login"; }
+      else { cls = "ok"; txt = NOME[a] + ": instalado · logado"; }
+    }
+    box.append(el("span", { class: "pill", title: st ? st.detalhe || st.versao : "" }, el("i", { class: cls }), txt));
+  }
+  const fer = (S.status.mcp || {}).ferramentas || {};
+  for (const k of ["roblox", "blender"]) {
+    const f = fer[k];
+    const cls = !f ? "" : f.app_disponivel ? "ok" : "av";
+    box.append(el("span", { class: "pill", title: f ? f.detalhe : "verificando MCP…" }, el("i", { class: cls }), FERR[k] + (f ? (f.app_disponivel ? " · conectado" : " · indisponível") : " · …")));
+  }
+  if ($("#gaveta").hidden === false) renderGaveta();
+}
+function renderGaveta() {
+  const box = $("#status-detalhe"); box.replaceChildren();
+  const clis = S.status.clis || {};
+  for (const a of ["claude", "codex"]) {
+    const st = clis[a] || {};
+    const login = st.login || {};
+    box.append(el("div", { class: "cartao" },
+      el("h3", { text: NOME[a] + (a === "claude" ? " Code" : "") }),
+      linha("Instalação", st.instalado ? "instalado" : "não encontrado", st.instalado ? "ok" : "ruim"),
+      linha("Versão", st.versao || "—"),
+      linha("Executável", st.caminho || "—"),
+      linha("Autenticação", st.autenticado ? "logado" + (st.metodo_auth ? " (" + st.metodo_auth + ")" : "") : "sem login", st.autenticado ? "ok" : "av"),
+      st.detalhe ? el("p", { class: "dica", text: st.detalhe }) : null,
+      st.versao !== undefined && !st.instalado && st.instalar ? el("div", {},
+        el("p", { text: st.instalar.texto }),
+        el("p", {}, "Instalação oficial (PowerShell): ", el("code", { text: st.instalar.comando })),
+        el("p", {}, el("a", { href: st.instalar.url, target: "_blank", rel: "noopener", text: "Documentação oficial: " + st.instalar.url })),
+        el("p", { class: "dica" }, "Login depois de instalar: ", el("code", { text: login.comando || "" }))) : null,
+      st.instalado && !st.autenticado ? el("div", {},
+        el("p", {}, "Fluxo oficial: ", el("code", { text: login.comando || "" })),
+        el("button", { onclick: () => api("/api/login", { agente: a }).then((r) => toast(r.aberto ? "Terminal de login aberto. Conclua lá e clique em Verificar de novo." : "Não consegui abrir o terminal.")) }, "Fazer login (abre o terminal)")) : null));
+  }
+  const mcp = S.status.mcp;
+  const c = el("div", { class: "cartao" }, el("h3", { text: "Ferramentas via MCP" }));
+  if (!mcp) c.append(el("p", { class: "dica", text: S.status.atualizando ? "Verificando servidores MCP (leva alguns segundos)…" : "Ainda não verificado." }));
+  else {
+    for (const k of ["roblox", "blender"]) {
+      const f = mcp.ferramentas[k];
+      c.append(el("h4", { text: f.nome }), linha("Aplicativo", f.app_disponivel ? "disponível" : "indisponível", f.app_disponivel ? "ok" : "av"),
+        el("p", { class: "dica", text: f.detalhe }));
+      for (const a of ["claude", "codex"]) {
+        const ac = f.acesso[a];
+        c.append(linha(NOME[a] + " acessa?", ac.configurado ? `sim — servidor “${ac.servidor}”` + (ac.via_selecktus ? " (injetado pelo Selecktus via --mcp-config)" : "") : "não configurado", ac.configurado ? "ok" : "av"));
+      }
+    }
+    for (const a of ["claude", "codex"]) {
+      const t = el("table", { class: "mcp" }, el("tr", {}, el("th", { text: "Servidor (" + NOME[a] + ")" }), el("th", { text: "Status" })));
+      for (const s of mcp.clis[a] || []) t.append(el("tr", {}, el("td", { text: s.nome }), el("td", { text: s.status })));
+      c.append(el("h4", { text: "Servidores MCP vistos pelo " + NOME[a] }), t);
+    }
+  }
+  box.append(c);
+}
+function primeiroUso() {
+  const c = S.status.clis || {};
+  if (!c.claude || !c.codex || sessionStorage.getItem("selecktus-guia")) return;
+  if (["claude", "codex"].some((a) => !c[a].instalado || !c[a].autenticado)) {
+    sessionStorage.setItem("selecktus-guia", "1");
+    $("#gaveta").hidden = false; renderGaveta();
+  }
+}
+function linha(a, b, cls) { return el("div", { class: "linha" }, el("span", { text: a }), el("span", { class: cls || "", text: b })); }
+
+// ------------------------------------------------------------------ conversa
+function renderMensagens() {
+  const box = $("#mensagens"); box.replaceChildren();
+  for (const m of S.mensagens) box.append(msgEl(m));
+  box.scrollTop = box.scrollHeight;
+}
+function msgEl(m) {
+  const cls = ["msg", m.de, m.tipo].join(" ");
+  const e = el("div", { class: cls, "data-id": m.id },
+    el("div", { class: "quem" }, NOME[m.de] || m.de, el("time", { text: hora(m.ts) })), el("div", { class: "corpo", text: m.texto }));
+  if (m.tipo === "aprovacao") {
+    const ap = ((S.tarefa && S.tarefa.aprovacoes) || []).find((a) => a.id === m.aprovacao);
+    if (!ap || ap.resolvida) {
+      e.classList.add("resolvida");
+      if (ap) e.append(el("div", { class: "dica", text: "Respondido: " + (ap.opcoes.find((o) => o.id === ap.escolha) || {}).rotulo }));
+    } else {
+      e.append(el("div", { class: "opcoes" }, ap.opcoes.map((o) => el("button", { class: o.id === ap.opcoes[0].id ? "" : "sec",
+        onclick: () => api("/api/responder", { aprovacao: ap.id, escolha: o.id }) }, o.rotulo))));
+    }
+  }
+  if (m.nodo) e.addEventListener("click", () => selecionar(m.nodo));
+  return e;
+}
+function addMensagem(m) {
+  S.mensagens.push(m);
+  const box = $("#mensagens");
+  const perto = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+  box.append(msgEl(m));
+  if (perto || m.de === "voce" || ["aprovacao", "resultado", "interrompida"].includes(m.tipo)) box.scrollTop = box.scrollHeight;
+}
+function renderBotoes() {
+  const t = S.tarefa;
+  const rodando = t && t.status === "executando";
+  $("#btn-parar").disabled = !rodando;
+  $("#btn-enviar").disabled = !!rodando;
+  const pend = t && t.aprovacoes.some((a) => !a.resolvida);
+  $("#btn-retomar").hidden = !(t && ["interrompida", "pausada", "erro"].includes(t.status) && !pend);
+  $("#tarefa-status").textContent = t ? TSTATUS[t.status] || t.status : "";
+  if (!rodando) $("#ao-vivo").hidden = true;
+}
+function aoVivo(d) {
+  const t = S.tarefa; if (!t || d.tarefa !== t.id) return;
+  const n = t.nodes.find((x) => x.id === d.nodo); const ev = d.ev;
+  let s = "";
+  if (ev.t === "text") s = "escreveu: " + ev.text.replace(/\s+/g, " ").slice(0, 140);
+  else if (ev.t === "tool") s = (ev.ferramenta ? "usando " + FERR[ev.ferramenta] + " — " : "ferramenta ") + (ev.command || ev.name);
+  else if (ev.t === "tool_end") s = (ev.ok ? "✓ " : "✗ ") + (ev.command || ev.name);
+  else if (ev.t === "file") s = "arquivo: " + ev.path;
+  else if (ev.t === "start") s = "iniciou o processo";
+  else return;
+  const box = $("#ao-vivo"); box.hidden = false; box.replaceChildren(el("b", { text: `${NOME[ev.agente]} · ${n ? n.titulo : ""}: ` }), s);
+}
+
+// ------------------------------------------------------------------ nuvem neural (web/nuvem.js)
+function renderGrafo() {
+  const t = S.tarefa;
+  $("#grafo-vazio").hidden = !!(t && t.nodes.length);
+  Nuvem.definirTarefa(t, S.sel);
+}
+
+// ------------------------------------------------------------------ detalhes
+async function selecionar(id) {
+  S.sel = id; Nuvem.selecionar(id);
+  try { S.detalhe = await api("/api/nodo", { id }); } catch { return; }
+  renderDetalhe();
+}
+function renderDetalhe() {
+  const n = S.detalhe, box = $("#detalhe"); box.replaceChildren();
+  if (!n) { box.append(el("p", { class: "dica", text: "Clique num nó do grafo." })); return; }
+  const dur = n.inicio ? ((n.fim || Date.now() / 1000) - n.inicio).toFixed(0) + " s" : "—";
+  box.append(el("h3", {}, n.titulo, el("span", { class: "estado " + n.estado, text: ESTADO[n.estado] })));
+  box.append(el("div", { class: "meta" }, "Agente: ", el("span", { class: "ag " + n.agente, text: NOME[n.agente] || n.agente }),
+    n.handoff_de ? ` (assumiu do ${NOME[n.handoff_de]})` : "", ` · duração ${dur}`, n.sessao ? ` · sessão ${n.sessao.slice(0, 8)}…` : "",
+    n.escrita != null ? (n.escrita ? " · com escrita" : " · somente leitura") : ""));
+  if (n.motivo) box.append(sec("Motivo", el("p", { text: n.motivo })));
+  const fer = [...new Set([...(n.ferramentas_usadas || []), n.ferramenta_ativa].filter(Boolean))];
+  if (fer.length) box.append(sec("Ferramentas usadas", fer.map((f) => el("span", { class: "tag " + f, text: FERR[f] + (n.ferramenta_ativa === f ? " (em uso)" : "") }))));
+  if ((n.limitacoes || []).length) box.append(sec("Limitações registradas", el("ul", {}, n.limitacoes.map((l) => el("li", { text: l })))));
+  box.append(sec("Contexto recebido", n.contexto ? el("details", {}, el("summary", { text: `${n.contexto.length} caracteres — expandir` }), el("pre", { text: n.contexto })) : el("p", { class: "dica", text: "—" })));
+  box.append(sec("Saída", n.saida ? el("pre", { text: n.saida }) : el("p", { class: "dica", text: n.estado === "em_execucao" ? "Em andamento — acompanhe os eventos abaixo." : "Nenhuma saída." })));
+  const arq = n.arquivos || [];
+  box.append(sec("Arquivos alterados", arq.length ? el("ul", {}, arq.map((a) => el("li", {}, el("code", { text: a.caminho }), " — " + a.tipo))) : el("p", { class: "dica", text: n.escrita === false ? "Etapa somente leitura." : "Nenhum." })));
+  const t = n.testes;
+  if (t && Object.values(t).some((v) => v && v.length)) {
+    const lst = (k, rot) => (t[k] || []).length ? el("div", {}, el("b", { text: rot + ": " }), el("ul", {}, t[k].map((x) => el("li", { text: typeof x === "string" ? x : `${x.item}: ${x.motivo}` })))) : null;
+    box.append(sec("Resultados dos testes", el("div", { class: "testes" }, lst("rodou", "Rodou"), lst("passou", "Passou"), lst("falhou", "Falhou"), lst("nao_rodou", "Não rodou"))));
+  } else if (["testar", "entregar"].includes(n.tipo)) box.append(sec("Resultados dos testes", el("p", { class: "dica", text: "Nenhum teste registrado." })));
+  const st = n.estruturado;
+  if (st && n.tipo === "revisar") box.append(sec("Revisão", el("p", { text: "Veredito: " + (st.veredito || "?") }),
+    el("ul", {}, (st.problemas || []).map((p) => el("li", { text: `[${p.gravidade}] ${p.arquivo || ""} ${p.descricao || ""}` })))));
+  if ((n.pendencias || []).length) box.append(sec("Pendências", el("ul", {}, n.pendencias.map((p) => el("li", { text: p })))));
+  const evs = el("div", { class: "eventos", id: "eventos" });
+  (n.eventos || []).forEach((ev) => evs.append(evEl(ev)));
+  box.append(sec(`Eventos do processo (${(n.eventos || []).length})`, evs));
+  evs.scrollTop = evs.scrollHeight;
+}
+function sec(t, ...c) { return el("section", {}, el("h4", { text: t }), ...c); }
+function evEl(ev) {
+  let k = ev.t, txt = "", cls = "ev";
+  switch (ev.t) {
+    case "start": txt = ev.argv.join(" "); k = "processo"; break;
+    case "session": txt = ev.id; k = "sessão"; break;
+    case "text": txt = ev.text; cls += " txt"; k = "texto"; break;
+    case "thinking": txt = ev.text; k = "raciocínio"; break;
+    case "tool": txt = (ev.ferramenta ? `[${FERR[ev.ferramenta]}] ` : "") + (ev.command || ev.name + " " + (ev.detail || "")); k = "ferramenta"; if (ev.ferramenta) cls += " mcp"; break;
+    case "tool_end": txt = (ev.ok ? "ok " : "falhou ") + (ev.command || ev.name) + (ev.output ? "\n" + ev.output.slice(0, 600) : ""); k = "resultado"; if (!ev.ok) cls += " err"; break;
+    case "file": txt = `${ev.kind || ""} ${ev.path}`; k = "arquivo"; break;
+    case "mcp": txt = `${ev.server}: ${ev.status}`; k = "mcp"; cls += " mcp"; break;
+    case "usage": txt = JSON.stringify(ev); k = "uso"; break;
+    default: txt = ev.text || JSON.stringify(ev);
+  }
+  if (/erro|falh/i.test(k) || (ev.t === "log" && /erro/i.test(txt))) cls += " err";
+  return el("div", { class: cls }, el("span", { class: "k", text: k + " " }), txt);
+}
+
+// ------------------------------------------------------------------ eventos do servidor
+function aplicarTarefa(t) {
+  S.tarefa = t; renderGrafo(); renderBotoes();
+  document.querySelectorAll(".msg.aprovacao").forEach((e) => { const m = S.mensagens.find((x) => x.id === e.dataset.id); if (m) e.replaceWith(msgEl(m)); });
+}
+function conectar() {
+  const es = new EventSource("/api/eventos?t=" + encodeURIComponent(TOKEN));
+  es.onmessage = (m) => {
+    const { tipo, dados } = JSON.parse(m.data);
+    if (tipo === "status") { S.status = dados; renderPills(); primeiroUso(); }
+    else if (tipo === "config") { S.config = dados; renderTopo(); }
+    else if (tipo === "task") aplicarTarefa(dados);
+    else if (tipo === "nodo") {
+      if (!S.tarefa || S.tarefa.id !== dados.tarefa) return;
+      const i = S.tarefa.nodes.findIndex((n) => n.id === dados.nodo.id);
+      if (i >= 0) S.tarefa.nodes[i] = dados.nodo; else S.tarefa.nodes.push(dados.nodo);
+      renderGrafo();
+      if (S.sel === dados.nodo.id) selecionar(S.sel);
+    } else if (tipo === "evento") {
+      aoVivo(dados);
+      if (S.sel === dados.nodo && S.detalhe) { S.detalhe.eventos = S.detalhe.eventos || []; S.detalhe.eventos.push(dados.ev); const b = $("#eventos"); if (b) { b.append(evEl(dados.ev)); b.scrollTop = b.scrollHeight; } }
+    } else if (tipo === "pulso") { if (S.tarefa && dados.tarefa === S.tarefa.id) Nuvem.pulso(dados.de, dados.para, dados); }
+    else if (tipo === "mensagem") { addMensagem(dados); if (dados.tipo === "resultado" || dados.tipo === "interrompida") $("#ao-vivo").hidden = true; }
+  };
+  es.onopen = () => carregar();
+}
+async function carregar() {
+  const d = await api("/api/estado");
+  S.config = d.config; S.status = d.status; S.mensagens = d.mensagens; S.tarefas = d.tarefas;
+  if (d.versao) { $("#versao").textContent = "v" + d.versao; document.title = "Selecktus " + d.versao; }
+  renderTopo(); renderPills(); aplicarTarefa(d.tarefa); renderMensagens(); renderHistorico(); primeiroUso();
+}
+function renderHistorico() {
+  const s = $("#historico"); s.replaceChildren(el("option", { value: "", text: "Tarefas anteriores…" }));
+  for (const t of S.tarefas) s.append(el("option", { value: t.id, text: `${new Date(t.criada * 1000).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })} · ${TSTATUS[t.status] || t.status} · ${t.pedido.slice(0, 50)}` }));
+}
+
+// ------------------------------------------------------------------ ações
+$("#form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const texto = $("#texto").value.trim(); if (!texto) return;
+  if (!S.config.pasta) { toast("Escolha a pasta do projeto primeiro."); return; }
+  $("#btn-enviar").disabled = true;
+  try { await api("/api/enviar", { texto }); $("#texto").value = ""; S.sel = null; S.detalhe = null; renderDetalhe(); }
+  catch { $("#btn-enviar").disabled = false; }
+});
+$("#texto").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.ctrlKey) $("#form").requestSubmit(); });
+$("#btn-parar").addEventListener("click", () => api("/api/parar"));
+$("#btn-retomar").addEventListener("click", () => api("/api/retomar", { tarefa: S.tarefa && S.tarefa.id }));
+$("#btn-pasta").addEventListener("click", () => api("/api/escolher-pasta").then((c) => { S.config = c; renderTopo(); }));
+$("#pasta").addEventListener("change", (e) => api("/api/pasta", { pasta: e.target.value }).then((c) => { S.config = c; renderTopo(); }).catch(() => renderTopo()));
+document.querySelectorAll(".modos button").forEach((b) => b.addEventListener("click", () => api("/api/config", { modo: b.dataset.modo }).then((c) => { S.config = c; renderTopo(); })));
+$("#btn-inverter").addEventListener("click", () => api("/api/config", { implementador: S.config.implementador === "codex" ? "claude" : "codex" }).then((c) => { S.config = c; renderTopo(); }));
+$("#max-corr").addEventListener("change", (e) => api("/api/config", { max_correcoes: Number(e.target.value) }));
+$("#status-pills").addEventListener("click", () => { $("#gaveta").hidden = false; renderGaveta(); });
+$("#btn-fechar").addEventListener("click", () => ($("#gaveta").hidden = true));
+$("#gaveta").addEventListener("click", (e) => { if (e.target.id === "gaveta") $("#gaveta").hidden = true; });
+$("#btn-recheck").addEventListener("click", () => { api("/api/status", { mcp: true }); S.status.mcp = null; S.status.atualizando = true; renderGaveta(); });
+$("#btn-nova").addEventListener("click", () => api("/api/nova-conversa").then((d) => { S.mensagens = []; renderMensagens(); aplicarTarefa(null); S.sel = null; S.detalhe = null; renderDetalhe(); }));
+$("#historico").addEventListener("change", (e) => { if (e.target.value) api("/api/abrir-tarefa", { id: e.target.value }).then((t) => { aplicarTarefa(t); S.sel = null; S.detalhe = null; renderDetalhe(); }); e.target.value = ""; });
+
+Nuvem.iniciar({ wrap: $(".grafo-wrap"), canvas: $("#nuvem"), svg: $("#svg"), aoClicar: selecionar });
+conectar();
