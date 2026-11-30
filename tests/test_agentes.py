@@ -123,3 +123,25 @@ class TestRedacao(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestArvore(unittest.TestCase):
+    def test_arvore_real_do_projeto(self):
+        import shutil
+        import tempfile
+        from selecktus.projectstate import tree
+        raiz = tempfile.mkdtemp(prefix="selecktus-arvore-")
+        try:
+            for d in ("src/components", "tests", "docs", ".git/objects", "node_modules/x"):
+                os.makedirs(os.path.join(raiz, d))
+            open(os.path.join(raiz, "src", "components", "app.py"), "w").close()
+            open(os.path.join(raiz, "README.md"), "w").close()
+            t = tree(raiz)
+            self.assertEqual(t["caminho"], "")
+            nomes = [f["nome"] for f in t["filhos"]]
+            self.assertEqual(nomes, ["docs", "src", "tests", "README.md"])  # pastas primeiro; sem ocultas/dependências
+            src = next(f for f in t["filhos"] if f["nome"] == "src")
+            comp = src["filhos"][0]
+            self.assertEqual((comp["caminho"], comp["filhos"][0]["caminho"]), ("src/components", "src/components/app.py"))
+        finally:
+            shutil.rmtree(raiz, ignore_errors=True)

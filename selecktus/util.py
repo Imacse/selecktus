@@ -59,6 +59,7 @@ def run_quick(argv: list[str], timeout: float = 30, cwd: str | None = None, stdi
         p = subprocess.run(
             argv,
             input=(stdin.encode("utf-8") if stdin is not None else None),
+            stdin=(None if stdin is not None else subprocess.DEVNULL),  # nunca herda o stdin do app desktop
             capture_output=True,
             timeout=timeout,
             cwd=cwd,

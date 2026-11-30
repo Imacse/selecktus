@@ -44,8 +44,11 @@ async function api(path, body = {}) {
 function toast(t) { const e = $("#toast"); e.textContent = t; e.hidden = false; clearTimeout(e._t); e._t = setTimeout(() => (e.hidden = true), 5000); }
 
 // ------------------------------------------------------------------ topo
+let pastaDoMapa = null;
 function renderTopo() {
   const c = S.config;
+  if (pastaDoMapa !== null && c.pasta !== pastaDoMapa) Cerebro.recarregar();
+  pastaDoMapa = c.pasta || "";
   if (document.activeElement !== $("#pasta")) $("#pasta").value = c.pasta || "";
   document.querySelectorAll(".modos button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.modo === c.modo)));
   $("#papeis").style.display = c.modo === "juntos" ? "flex" : "none";
@@ -184,7 +187,7 @@ function aoVivo(d) {
 // ------------------------------------------------------------------ nuvem neural (web/nuvem.js)
 function renderGrafo() {
   const t = S.tarefa;
-  $("#grafo-vazio").hidden = !!(t && t.nodes.length);
+  $("#grafo-vazio").hidden = !!(t && t.nodes.length) && !Cerebro.estaAberto();
   Nuvem.definirTarefa(t, S.sel);
 }
 
@@ -311,5 +314,32 @@ $("#btn-recheck").addEventListener("click", () => { api("/api/status", { mcp: tr
 $("#btn-nova").addEventListener("click", () => api("/api/nova-conversa").then((d) => { S.mensagens = []; renderMensagens(); aplicarTarefa(null); S.sel = null; S.detalhe = null; renderDetalhe(); }));
 $("#historico").addEventListener("change", (e) => { if (e.target.value) api("/api/abrir-tarefa", { id: e.target.value }).then((t) => { aplicarTarefa(t); S.sel = null; S.detalhe = null; renderDetalhe(); }); e.target.value = ""; });
 
-Nuvem.iniciar({ wrap: $(".grafo-wrap"), canvas: $("#nuvem"), svg: $("#svg"), aoClicar: selecionar });
+Cerebro.iniciar({
+  wrap: $("#mapa-wrap"), canvas: $("#cerebro"), painel: $("#projetos"), tabela: $("#proj-tabela"), api, toast,
+  aoTransicao: (k) => { // transição contínua: grafo de etapas some enquanto o mapa do projeto aparece
+    // a coluna "Detalhes da etapa" recolhe no mesmo ritmo, dando espaço ao mapa e ao painel Projetos
+    const areas = $(".areas");
+    if (k > 0 && !areas.dataset.larguras) {
+      const cols = [...areas.children].map((c) => c.getBoundingClientRect().width);
+      areas.dataset.larguras = JSON.stringify(cols);
+    }
+    if (areas.dataset.larguras) {
+      const [c1, , c3] = JSON.parse(areas.dataset.larguras);
+      areas.style.gridTemplateColumns = `${c1}px minmax(0,1fr) ${(c3 * (1 - k)).toFixed(1)}px`;
+      $(".painel.detalhes").style.visibility = k > 0.98 ? "hidden" : "";
+      if (k === 0) { areas.style.gridTemplateColumns = ""; delete areas.dataset.larguras; }
+    }
+    $("#nuvem").style.opacity = String(1 - k); $("#svg").style.opacity = String(1 - k);
+    $("#mapa-wrap").classList.toggle("modo-projeto", k > 0.3);
+    $("#titulo-mapa").textContent = k > 0.5 ? "Mapa do projeto" : "Grafo de execução";
+    $("#ctrl-projeto").setAttribute("aria-pressed", String(k > 0.5));
+    if (k === 0) $("#projetos").hidden = true;
+  },
+});
+Nuvem.iniciar({ wrap: $("#mapa-wrap"), canvas: $("#nuvem"), svg: $("#svg"), aoClicar: selecionar });
+$("#ctrl-vista").addEventListener("click", () => Cerebro.reiniciarVista());
+$("#ctrl-projeto").addEventListener("click", () => { if (!S.config.pasta) return toast("Escolha a pasta do projeto primeiro."); Cerebro.alternarProjeto(); });
+$("#proj-fechar").addEventListener("click", () => Cerebro.fechar());
+$("#proj-atualizar").addEventListener("click", () => Cerebro.recarregar());
+$("#proj-pasta").addEventListener("click", () => $("#btn-pasta").click());
 conectar();

@@ -1,6 +1,6 @@
 "use strict";
-// Nuvem neural do Selecktus: névoa, neurônios de fundo com filamentos e pulsos elétricos.
-// Canvas desenha a nuvem/pulsos; um SVG por cima guarda os nós clicáveis e os rótulos.
+// Grafo de execução do Selecktus sobre o cérebro 3D (web/cerebro.js): arestas e pulsos elétricos entre as etapas.
+// Canvas desenha arestas/pulsos; um SVG por cima guarda os nós clicáveis e os rótulos.
 
 const Nuvem = (() => {
   const COR_AG = { claude: [255, 154, 90], codex: [62, 224, 176], voce: [159, 179, 255], selecktus: [192, 139, 255] };
@@ -33,39 +33,6 @@ const Nuvem = (() => {
     return pts;
   }
   const ponto = (pts, k) => { const f = Math.min(pts.length - 1, Math.max(0, k * (pts.length - 1))); const i = Math.floor(f), r = f - i; const a = pts[i], b = pts[Math.min(i + 1, pts.length - 1)]; return [a[0] + (b[0] - a[0]) * r, a[1] + (b[1] - a[1]) * r]; };
-
-  // ---------------------------------------------------------------- geometria da nuvem
-  // lóbulos da nuvem: [deslocamento x, deslocamento y, espalhamento] (relativos aos raios)
-  const LOBOS = [[-0.42, 0.02, 0.55], [0.38, -0.14, 0.55], [-0.06, 0.3, 0.5], [0.1, -0.32, 0.45], [0.02, 0.02, 0.8], [0.5, 0.28, 0.4], [-0.5, -0.3, 0.4]];
-  function gerarFundo() {
-    semente = 4242;
-    const n = Math.round(Math.min(190, Math.max(80, (W * H) / 3600)));
-    fundo = [];
-    for (let i = 0; i < n; i++) {
-      // distribuição orgânica: vários lóbulos sobrepostos
-      const lobo = i % LOBOS.length, [ox, oy, esp] = LOBOS[lobo];
-      const x = CX + (ox + gauss() * esp) * RX, y = CY + (oy + gauss() * esp) * RY;
-      const dentro = ((x - CX) / RX) ** 2 + ((y - CY) / RY) ** 2;
-      if (dentro > 1) { i--; continue; }
-      const nucleo = rnd() < 0.08;
-      fundo.push({ x, y, z: rnd(), fase: rnd() * 6.28, r: nucleo ? 2.2 + rnd() * 1.2 : 0.7 + rnd() * 1.5, nucleo });
-    }
-    filamentos = [];
-    fundo.forEach((p, i) => {
-      p.viz = [];
-      const perto = fundo.map((q, j) => [j, (q.x - p.x) ** 2 + (q.y - p.y) ** 2]).sort((a, b) => a[1] - b[1]).slice(1, 4);
-      for (const [j] of perto) {
-        if (i < j || !fundo[j].viz.includes(i)) { filamentos.push([i, j]); }
-        p.viz.push(j);
-      }
-    });
-  }
-
-  function posFundo(p, t) {
-    const resp = reduzido.matches ? 1 : 1 + 0.014 * Math.sin(t * 0.45);
-    const drift = reduzido.matches ? 0 : 3 * p.z;
-    return [CX + (p.x - CX) * resp + Math.sin(t * 0.21 + p.fase) * drift, CY + (p.y - CY) * resp + Math.cos(t * 0.17 + p.fase) * drift];
-  }
 
   // ---------------------------------------------------------------- layout dos nós da tarefa
   function layout(t) {
@@ -146,8 +113,8 @@ const Nuvem = (() => {
     dpr = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     canvas.style.width = W + "px"; canvas.style.height = H + "px";
-    CX = W / 2; CY = H * 0.47; RX = W * 0.46; RY = Math.min(H * 0.42, W * 0.62);
-    gerarFundo();
+    const S = Math.min(W * 0.4, H * 0.58); // mesmo enquadramento do cérebro
+    CX = W / 2; CY = H * 0.5; RX = S * 0.95; RY = S * 0.62;
     posicionar();
     sujo = true;
   }
@@ -161,11 +128,6 @@ const Nuvem = (() => {
       const a = nos[e.de], b = nos[e.para]; if (!a || !b) return;
       arestas.push({ de: e.de, para: e.para, pts: bezier([a.x, a.y], [b.x, b.y], (i % 2 ? 1 : -1) * 0.12) });
     });
-    // cada nó da tarefa se liga a alguns neurônios de fundo próximos (integra à nuvem)
-    for (const id in nos) {
-      const p = nos[id];
-      p.ligacoes = fundo.map((q, j) => [j, (q.x - p.x) ** 2 + (q.y - p.y) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, 4).map((x) => x[0]);
-    }
     desenharSvg();
   }
 
@@ -190,36 +152,10 @@ const Nuvem = (() => {
   }
 
   function ramificar(p, origem) {
-    // o pulso se divide: um ramo segue por um filamento até neurônios de fundo e se apaga
-    const alvos = fundo.map((q, j) => [j, (q.x - origem[0]) ** 2 + (q.y - origem[1]) ** 2]).sort((a, b) => a[1] - b[1]).slice(2, 6);
-    const [j] = alvos[Math.floor(rnd() * alvos.length)] || [];
-    if (j == null) return;
-    const q = fundo[j], k = fundo[q.viz[0]] || q;
-    const pts = bezier(origem, [q.x, q.y], 0.15).concat(bezier([q.x, q.y], [k.x, k.y], -0.1).slice(1));
-    pulsos.push({ pts, c1: p.c1, c2: p.c2, t0: performance.now(), dur: 900, rastro: [], forte: false, alfa: 0.75 });
-  }
-
-  function ambiente(agora) {
-    if (reduzido.matches || !fundo.length) return;
-    const rodando = tarefa && tarefa.status === "executando";
-    const intervalo = rodando ? 2400 : 1300;
-    if (agora - ultimoAmbiente < intervalo) return;
-    ultimoAmbiente = agora;
-    // passeio por 2–4 filamentos de fundo
-    let i = Math.floor(rnd() * fundo.length), pts = [];
-    const passos = 2 + Math.floor(rnd() * 3);
-    for (let s = 0; s < passos; s++) {
-      const a = fundo[i], j = a.viz[Math.floor(rnd() * a.viz.length)], b = fundo[j];
-      const seg = bezier([a.x, a.y], [b.x, b.y], (rnd() - 0.5) * 0.3);
-      pts = pts.concat(pts.length ? seg.slice(1) : seg); i = j;
-    }
-    const cor = rnd() < 0.5 ? [120, 140, 255] : [170, 110, 255];
-    pulsos.push({ pts, c1: cor, c2: cor, t0: agora, dur: 1800 + passos * 500, rastro: [], forte: false, alfa: 0.35 });
-    // nó em execução emite faíscas discretas para a nuvem
-    if (rodando) for (const id in nos) if (nos[id].n.estado === "em_execucao" && nos[id].ligacoes && rnd() < 0.8) {
-      const p = nos[id], q = fundo[p.ligacoes[Math.floor(rnd() * p.ligacoes.length)]];
-      pulsos.push({ pts: bezier([p.x, p.y], [q.x, q.y], 0.2), c1: corAg(p.n.agente), c2: corAg(p.n.agente), t0: agora, dur: 900, rastro: [], forte: false, alfa: 0.6 });
-    }
+    // o pulso se divide: um ramo curto segue pelo cérebro e se apaga
+    const a = rnd() * Math.PI * 2, L = 40 + rnd() * 50;
+    const pts = bezier(origem, [origem[0] + Math.cos(a) * L, origem[1] + Math.sin(a) * L], (rnd() - 0.5) * 0.5);
+    pulsos.push({ pts, c1: p.c1, c2: p.c2, t0: performance.now(), dur: 800, rastro: [], forte: false, alfa: 0.7 });
   }
 
   function flash(id, cor, forca) { if (nos[id]) flashes.push({ id, cor, t0: performance.now(), dur: 900, forca }); acordar(); }
@@ -231,51 +167,9 @@ const Nuvem = (() => {
     const animado = !reduzido.matches && !document.hidden;
     if (animado && agora - ultimoQuadro < 30) { acordar(); return; } // ~30 fps
     ultimoQuadro = agora;
-    ambiente(agora);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
 
-    // névoa: manchas azul-escuras e violeta que respiram
-    ctx.globalCompositeOperation = "lighter";
-    const resp = animado ? 0.5 + 0.5 * Math.sin(t * 0.45) : 0.5;
-    const AZUL = [24, 46, 130], VIOLETA = [78, 36, 140], ANIL = [36, 30, 110];
-    const manchas = [[-0.42, 0.02, 0.62, AZUL], [0.38, -0.14, 0.6, VIOLETA], [-0.06, 0.3, 0.55, ANIL], [0.1, -0.32, 0.5, AZUL],
-                     [0.02, 0.02, 0.7, VIOLETA], [0.5, 0.28, 0.42, AZUL], [-0.5, -0.3, 0.42, VIOLETA], [-0.2, -0.05, 0.38, [20, 60, 150]]];
-    manchas.forEach(([ox, oy, raio, c], i) => {
-      const x = CX + ox * RX + (animado ? Math.sin(t * 0.13 + i) * RX * 0.05 : 0), y = CY + oy * RY + (animado ? Math.cos(t * 0.11 + i * 2) * RY * 0.06 : 0);
-      const r = Math.min(RX, RY) * raio * (0.95 + 0.06 * Math.sin(t * 0.3 + i * 1.7) * (animado ? 1 : 0));
-      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, rgba(c, 0.2 + 0.05 * resp)); g.addColorStop(0.5, rgba(c, 0.09)); g.addColorStop(1, rgba(c, 0));
-      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, r * (RX / Math.min(RX, RY)) * 0.9, r * (RY / Math.min(RX, RY)) * 0.75, i * 0.6, 0, Math.PI * 2); ctx.fill();
-    });
-    ctx.globalCompositeOperation = "source-over";
-
-    // filamentos e neurônios de fundo (discretos, com profundidade)
-    const pos = fundo.map((p) => posFundo(p, animado ? t : 0));
-    ctx.lineWidth = 0.7;
-    for (const [i, j] of filamentos) {
-      const a = pos[i], b = pos[j], z = (fundo[i].z + fundo[j].z) / 2;
-      ctx.strokeStyle = `rgba(120,140,240,${0.07 + z * 0.16})`;
-      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.quadraticCurveTo((a[0] + b[0]) / 2 + (z - 0.5) * 12, (a[1] + b[1]) / 2 - (z - 0.5) * 12, b[0], b[1]); ctx.stroke();
-    }
-    fundo.forEach((p, i) => {
-      const pisca = animado ? 0.5 + 0.5 * Math.sin(t * 1.3 + p.fase) : 0.6;
-      const a = 0.25 + p.z * 0.5 * pisca;
-      if (p.nucleo) {
-        const g = ctx.createRadialGradient(pos[i][0], pos[i][1], 0, pos[i][0], pos[i][1], p.r * 4);
-        g.addColorStop(0, `rgba(185,170,255,${0.35 * a})`); g.addColorStop(1, "rgba(185,170,255,0)");
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(pos[i][0], pos[i][1], p.r * 4, 0, 6.283); ctx.fill();
-      }
-      ctx.fillStyle = p.nucleo ? `rgba(215,205,255,${Math.min(0.9, a + 0.2)})` : `rgba(160,178,255,${a})`;
-      ctx.beginPath(); ctx.arc(pos[i][0], pos[i][1], p.r * (0.7 + p.z * 0.6), 0, 6.283); ctx.fill();
-    });
-
-    // ligações dos nós da tarefa com a nuvem e arestas entre etapas
-    for (const id in nos) {
-      const p = nos[id]; if (!p.ligacoes) continue;
-      ctx.strokeStyle = rgba(corAg(p.n.agente), 0.12); ctx.lineWidth = 0.8;
-      for (const j of p.ligacoes) { const q = pos[j]; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q[0], q[1]); ctx.stroke(); }
-    }
     for (const a of arestas) {
       const alvo = nos[a.para] && nos[a.para].n, orig = nos[a.de] && nos[a.de].n;
       const vivo = alvo && alvo.estado === "em_execucao";
@@ -348,7 +242,7 @@ const Nuvem = (() => {
   function iniciar(opts) {
     wrap = opts.wrap; canvas = opts.canvas; svg = opts.svg; aoClicar = opts.aoClicar;
     ctx = canvas.getContext("2d");
-    new ResizeObserver(() => { recalcular(); acordar(); }).observe(wrap);
+    new ResizeObserver(() => { recalcular(); if (raf) { cancelAnimationFrame(raf); raf = 0; } ultimoQuadro = 0; quadro(performance.now()); }).observe(wrap);
     reduzido.addEventListener("change", acordar);
     document.addEventListener("visibilitychange", acordar);
     recalcular(); acordar();

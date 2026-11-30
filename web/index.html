@@ -50,9 +50,30 @@
   </section>
 
   <section class="painel grafo">
-    <div class="cab"><h2>Grafo de execução</h2><span id="tarefa-status" class="chip"></span></div>
-    <div class="grafo-wrap"><canvas id="nuvem" aria-hidden="true"></canvas><svg id="svg" aria-label="Grafo de execução: etapas da tarefa"></svg>
-      <div id="grafo-vazio" class="vazio">Envie um pedido para ver as etapas acenderem aqui.</div>
+    <div class="cab"><h2 id="titulo-mapa">Grafo de execução</h2><span id="tarefa-status" class="chip"></span></div>
+    <div class="mapa">
+      <div class="grafo-wrap" id="mapa-wrap">
+        <canvas id="cerebro" aria-hidden="true"></canvas><canvas id="nuvem" aria-hidden="true"></canvas>
+        <svg id="svg" aria-label="Grafo de execução: etapas da tarefa"></svg>
+        <div id="grafo-vazio" class="vazio">Clique no cérebro para ver o mapa do projeto · arraste para girar</div>
+        <div class="mapa-ctrl" role="toolbar" aria-label="Controles do mapa">
+          <button type="button" id="ctrl-vista" class="sec mini" title="Voltar à vista inicial">⟲ Vista</button>
+          <button type="button" id="ctrl-projeto" class="sec mini" title="Mostrar/ocultar o mapa do projeto" aria-pressed="false">◎ Mapa do projeto</button>
+        </div>
+      </div>
+      <aside id="projetos" class="projetos" hidden aria-hidden="true" aria-label="Projetos">
+        <div class="proj-dentro">
+          <div class="proj-cab"><span class="proj-titulo">Projetos</span>
+            <div class="proj-acoes">
+              <button type="button" id="proj-pasta" class="sec mini" title="Abrir outra pasta">+</button>
+              <button type="button" id="proj-atualizar" class="sec mini" title="Atualizar">⟳</button>
+              <button type="button" id="proj-fechar" class="sec mini" title="Fechar (Esc)" aria-label="Fechar painel Projetos">×</button>
+            </div>
+          </div>
+          <div class="proj-colunas"><span>Nome</span><span>Tipo</span></div>
+          <div id="proj-tabela" class="proj-tabela" role="tree" aria-label="Pastas e arquivos do projeto"></div>
+        </div>
+      </aside>
     </div>
     <div class="legenda">
       <span class="lg na_fila">na fila</span><span class="lg em_execucao">em execução</span><span class="lg concluido">concluído</span>
@@ -74,6 +95,7 @@
   </div>
 </div>
 <div id="toast" class="toast" hidden></div>
+<script src="cerebro.js"></script>
 <script src="nuvem.js"></script>
 <script src="app.js"></script>
 </body>

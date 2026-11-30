@@ -135,6 +135,12 @@ class App:
         if path == "/api/responder":
             self.orch.answer(str(body.get("aprovacao")), str(body.get("escolha")))
             return {"ok": True}
+        if path == "/api/arvore":
+            pasta = cfg.get("pasta") or ""
+            if not pasta or not os.path.isdir(pasta):
+                raise ValueError("Escolha uma pasta de projeto primeiro.")
+            from .projectstate import tree
+            return {"pasta": pasta, "arvore": tree(pasta)}
         if path == "/api/nodo":
             return self.orch.node_detail(str(body.get("id")))
         if path == "/api/abrir-tarefa":

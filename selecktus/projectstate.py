@@ -15,6 +15,38 @@ def is_git(path: str) -> bool:
     return rc == 0 and out.strip() == "true"
 
 
+def tree(path: str, max_depth: int = 4, max_entries: int = 600, max_per_dir: int = 80) -> dict:
+    """Árvore real de pastas e arquivos para o mapa do projeto (sem pastas ocultas, de build ou dependências)."""
+    contador = [0]
+
+    def nodo(full: str, rel: str, depth: int) -> dict:
+        n = {"nome": os.path.basename(full) or full, "caminho": rel, "tipo": "pasta", "filhos": [], "truncado": False}
+        if depth >= max_depth:
+            n["truncado"] = True
+            return n
+        try:
+            entradas = sorted(os.scandir(full), key=lambda e: (not e.is_dir(follow_symlinks=False), e.name.lower()))
+        except OSError:
+            return n
+        for i, e in enumerate(entradas):
+            if contador[0] >= max_entries or i >= max_per_dir:
+                n["truncado"] = True
+                break
+            if e.name.startswith(".") or e.name in IGNORE_DIRS:
+                continue
+            filho_rel = (rel + "/" + e.name) if rel else e.name
+            contador[0] += 1
+            if e.is_dir(follow_symlinks=False):
+                n["filhos"].append(nodo(e.path, filho_rel, depth + 1))
+            elif e.is_file(follow_symlinks=False):
+                n["filhos"].append({"nome": e.name, "caminho": filho_rel, "tipo": "arquivo"})
+        return n
+
+    raiz = nodo(path, "", 0)
+    raiz["nome"] = os.path.basename(os.path.normpath(path)) or path
+    return raiz
+
+
 def snapshot(path: str) -> dict:
     """{relpath: assinatura} usando tamanho+mtime e hash de arquivos pequenos."""
     files = {}
