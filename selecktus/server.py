@@ -63,6 +63,13 @@ class App:
         self.store = Store()
         self.status = StatusCache(on_update=lambda d: self.bus.emit("status", d))
         self.orch = Orchestrator(self.store, self.status, self.bus.emit)
+        from .assistente import Assistente
+        from .voz import Voz
+        self.assistente = Assistente(self.store, self.orch, self.bus.emit)
+        self.voz = Voz(self.bus.emit,
+                       ao_comando=lambda texto, conf, original: self.assistente.tratar(texto, conf, "palavra", original),
+                       ao_ditado=lambda texto, conf: self.assistente.tratar(texto, conf, "ditado"))
+        self.voz_teste = os.environ.get("SELECKTUS_VOZ_TESTE") == "1"  # permite injetar WAV de teste
         last = self.store.state["tarefas"][-1:] if self.store.state["tarefas"] else []
         if last:
             t = self.store.load_task(last[0])
@@ -89,6 +96,39 @@ class App:
         return list(reversed(out))
 
     # ------------------------------------------------------------------ ações
+    def handle_voz(self, acao, body):
+        cfg = self.store.state["config"]
+        teste = str(body.get("teste") or "") if self.voz_teste else ""
+        if teste and not os.path.isfile(teste):
+            raise ValueError("Arquivo de teste não encontrado.")
+        if acao == "estado":
+            return {**self.voz.info(), "resposta_falada": bool(cfg.get("voz_resposta_falada")), "teste": self.voz_teste,
+                    "apps": [a["nome"] for a in self.assistente.apps()]}
+        if acao == "ditar":
+            self.voz.ditar(teste or None)
+            return {"ok": True}
+        if acao == "palavra":
+            self.voz.definir_palavra_chave(bool(body.get("ligar")), teste or None)
+            return {"ok": True, "palavra_chave": self.voz.palavra_chave}
+        if acao == "parar":
+            self.voz.parar()
+            return {"ok": True}
+        if acao == "interromper":  # atalho global: fecha o microfone (inclusive a palavra-chave) e cancela ações
+            self.voz.desligar()
+            self.assistente.interromper()
+            return {"ok": True}
+        if acao == "desligar":
+            self.voz.desligar()
+            self.assistente.interromper()
+            return {"ok": True}
+        if acao == "responder":
+            return self.assistente.responder(str(body.get("id")), str(body.get("escolha")))
+        if acao == "resposta-falada":
+            cfg["voz_resposta_falada"] = bool(body.get("ligar"))
+            self.store.save()
+            return {"ok": True}
+        raise KeyError(acao)
+
     def handle(self, path, body):
         cfg = self.store.state["config"]
         if path == "/api/estado":
@@ -141,6 +181,8 @@ class App:
                 raise ValueError("Escolha uma pasta de projeto primeiro.")
             from .projectstate import tree
             return {"pasta": pasta, "arvore": tree(pasta)}
+        if path.startswith("/api/voz/"):
+            return self.handle_voz(path[len("/api/voz/"):], body)
         if path == "/api/nodo":
             return self.orch.node_detail(str(body.get("id")))
         if path == "/api/abrir-tarefa":

@@ -38,6 +38,23 @@
       </div>
     </div>
     <div id="mensagens" class="mensagens" aria-live="polite"></div>
+    <div id="voz-controle" class="voz-controle" role="status" hidden></div>
+    <div id="voz" class="voz" data-estado="desligado">
+      <button type="button" id="voz-mic" class="voz-mic" aria-pressed="false" title="Falar (Ctrl+Alt+V)" aria-label="Falar">🎤</button>
+      <div class="voz-info">
+        <span id="voz-estado" class="voz-estado desligado" role="status" aria-live="polite">Microfone desligado</span>
+        <span class="voz-nivel" aria-hidden="true"><i id="voz-nivel"></i></span>
+        <span id="voz-parcial" class="voz-parcial"></span>
+      </div>
+      <button type="button" id="voz-mais" class="sec mini" aria-expanded="false" aria-controls="voz-opcoes" title="Opções de voz">Voz ⚙</button>
+    </div>
+    <div id="voz-opcoes" class="voz-opcoes" hidden>
+      <label><input type="checkbox" id="voz-palavra"> Ativar pela palavra “Selecktus” (microfone fica aberto)</label>
+      <label><input type="checkbox" id="voz-falada"> Resposta falada</label>
+      <button type="button" id="voz-desligar" class="sec mini">Desligar microfone</button>
+      <p id="voz-privacidade" class="dica"></p>
+      <p class="dica">Atalhos globais: <b>Ctrl+Alt+V</b> fala · <b>Ctrl+Alt+End</b> interrompe o assistente.</p>
+    </div>
     <div id="ao-vivo" class="ao-vivo" hidden></div>
     <form id="form" class="entrada">
       <textarea id="texto" rows="3" placeholder="Descreva a tarefa… (Ctrl+Enter envia)"></textarea>

@@ -105,6 +105,65 @@ tirada antes da etapa e pergunta se deve continuar a sessão do agente, refazer 
 e preparar a lógica no Studio), elas rodam ao mesmo tempo com agentes diferentes. Há travas por recurso (pasta, cena
 do Blender, cena do Roblox), então só um agente escreve em cada um por vez; a importação espera as duas terminarem.
 
+## Abas do painel central
+
+- **Mapa do projeto:** o cérebro 3D fica em destaque. Ele é translúcido, azul com roxo discreto, e tem 650
+  neurônios ramificados em três profundidades, com faíscas ciano que acendem o neurônio de destino.
+  - **Clicar no cérebro:** a câmera aproxima, a rede decorativa esmaece, a tabela **Projetos** abre e as pastas reais
+    viram neurônios ligados às subpastas. A seleção fica sincronizada com a tabela.
+  - **Arrastar:** gira o cérebro.
+  - **⚡ Modo leve:** reduz o brilho, a névoa, a resolução (0,6×) e os pulsos, sem mudar a rotação, o zoom nem a
+    árvore de pastas.
+- **Execução:** traz a tarefa atual.
+  - Mostra o plano apresentado pela IA (passos e critérios de aceitação), as etapas com o agente responsável, a escrita
+    ou somente leitura, o progresso ao vivo, a duração, os testes e o resultado.
+  - Aprovações pendentes aparecem no topo, e a aba ganha o sinal ⚠. O botão **Parar** fica sempre visível.
+- **Trava de escrita:** a revisão segura a trava de escrita da pasta. Nenhuma correção ou outra escrita começa no
+  mesmo projeto antes de a revisão terminar, e o revisor roda em somente leitura.
+- **Animação:** pausa quando o mapa está oculto (aba Execução) ou a janela minimizada, e respeita a opção
+  "reduzir movimento" do Windows.
+
+### Desempenho medido
+
+Medição feita em janela de 1500×920 com o painel do mapa em 637×705 px, no mesmo PC. Os números saem do modo de
+medição (`SELECKTUS_BENCH`).
+
+| Cena | Antes (300 neurônios) | Depois (650 neurônios) | Depois, Modo leve |
+|---|---|---|---|
+| CPU do app em repouso | 11,5% | 8,5% | 4,8% |
+| CPU minimizado | 0% | 0% | 0% |
+| Repouso: custo por quadro | 2,22 ms (30 fps) | 2,22 ms (30 fps) | 1,66 ms (22 fps) |
+| Giro contínuo | 2,18 ms (30 fps) | 2,22 ms (30 fps) | 1,63 ms (22 fps) |
+| Transição de zoom | 2,64 ms (~120 fps) | 2,59 ms (~110 fps) | 1,98 ms (~150 fps) |
+
+Em 3 rodadas seguidas não houve travamentos (intervalos acima de 50 ms).
+
+## Assistente de voz (pt-BR, local)
+
+- **Transcrição local:** usa o Vosk com o modelo `vosk-model-small-pt-0.3`, que vem no instalador. Nenhum áudio sai do
+  PC e nenhum áudio bruto é salvo. Não há licença nem serviço pago.
+- **Ditado:** o botão 🎤 ou **Ctrl+Alt+V** (atalho global) ouve uma frase e coloca o texto na caixa de mensagem, para
+  você corrigir antes de enviar.
+- **Palavra "Selecktus"** (opcional, **desligada por padrão**, em "Voz ⚙"): o microfone fica aberto e o reconhecedor
+  local procura a palavra. O pedido só é capturado depois de ela ser detectada.
+  - Estados: Aguardando "Selecktus", Ouvindo, Processando e Executando.
+  - "Desligar microfone" fecha tudo.
+- **Ações explícitas** (o texto reconhecido nunca vira comando de terminal):
+  - abrir o YouTube;
+  - pesquisar no YouTube;
+  - abrir um aplicativo autorizado (Calculadora, Bloco de Notas, Paint, Explorador, Blender);
+  - clicar num botão de um aplicativo autorizado. A janela controlada aparece na tela, e o clique usa o
+    **Windows UI Automation** (Invoke); o clique simulado é só o último recurso.
+- **Tarefas de programação:** vão para o Claude Code ou o Codex, no modo e na pasta ativos, com alguns segundos para
+  corrigir ou cancelar.
+- **Confirmação explícita** (mostra a ação e o alvo exatos) antes de enviar mensagens, publicar, instalar, apagar ou
+  sobrescrever, comprar ou alterar configurações do sistema. Pedidos ambíguos pedem esclarecimento.
+- **Ctrl+Alt+End** (global) interrompe o assistente: fecha o microfone, cancela as ações e as contagens.
+- **Resposta falada** (opcional): usa as vozes pt-BR locais do Windows (Maria e Daniel).
+- **Limitações do modelo pequeno:** "Selecktus" não está no vocabulário, então a ativação compara pela pronúncia.
+  Alguns termos técnicos são corrigidos por um glossário (ex.: "vender" → "Blender" no fim da frase). Por isso a
+  transcrição sempre aparece antes de qualquer ação sensível.
+
 ## Roblox Studio e Blender (MCP)
 
 A gaveta de status mostra, para cada ferramenta, se o aplicativo está disponível e quais servidores MCP cada CLI enxerga
@@ -149,9 +208,9 @@ dela. A versão fica em `selecktus/__init__.py`.
 ## Estrutura
 
 ```
-selecktus/  clis.py (detecção, login, MCP) · agents.py (processos e parsers) · orchestrator.py (fluxo, grafo,
+selecktus/  voz.py (microfone + Vosk) · assistente.py (ações, UI Automation) · clis.py (detecção, login, MCP) · agents.py (processos e parsers) · orchestrator.py (fluxo, grafo,
             aprovações, retomada) · prompts.py · projectstate.py (fotos/diff) · store.py · server.py · __main__.py
-web/        index.html · app.css · app.js (chat, detalhes) · nuvem.js (nuvem neural em canvas + nós em SVG)
+web/        index.html · app.css · app.js (chat, abas, Execução, voz) · cerebro.js (cérebro 3D e mapa do projeto)
 desktop/    main.js · preload.js · carregando.html · package.json (Electron + electron-builder)
 packaging/  build.ps1 · instalador.nsh · launcher.py · gerar_icone.py · selecktus.ico · LEIA-ME.txt
 docs/       página de download (GitHub Pages)

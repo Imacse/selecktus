@@ -20,11 +20,16 @@ if ($LASTEXITCODE -ne 0) { throw "Testes falharam" }
 # 2) ícone
 if (-not (Test-Path "packaging\selecktus.ico")) { py packaging\gerar_icone.py }
 
+# 2b) modelo de voz pt-BR (Vosk, offline). Baixe uma vez: https://alphacephei.com/vosk/models/vosk-model-small-pt-0.3.zip
+$modelo = Join-Path $raiz "modelos\vosk-model-small-pt-0.3"
+if (-not (Test-Path (Join-Path $modelo "final.mdl"))) { throw "Modelo de voz ausente em $modelo (extraia vosk-model-small-pt-0.3.zip em modelos)" }
+
 # 3) serviço local: só o código do app e a interface (sem testes, dados do usuário ou arquivos do PC)
 Remove-Item -Recurse -Force build -ErrorAction SilentlyContinue
 py -m PyInstaller --noconfirm --clean --console --name selecktus-servidor `
   --icon "$raiz\packaging\selecktus.ico" `
   --add-data "$raiz\web;web" --hidden-import tkinter --hidden-import tkinter.filedialog `
+  --add-data "$modelo;modelos/vosk-model-small-pt-0.3" --collect-all vosk --hidden-import sounddevice --collect-all _sounddevice_data `
   --paths "$raiz" --distpath "$raiz\build\dist" --workpath "$raiz\build\work" --specpath "$raiz\build" `
   "$raiz\packaging\launcher.py"
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller falhou" }

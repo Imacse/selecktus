@@ -13,3 +13,6 @@ animated_pets.py
 
 # Electron
 desktop/node_modules/
+
+# modelo de voz (baixado pelo build)
+modelos/

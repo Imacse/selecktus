@@ -1,7 +1,7 @@
 "use strict";
 // Camada desktop do Selecktus: janela própria (Chromium embutido no Electron, sem Edge/WebView2).
 // Inicia o serviço local (Python empacotado) ao abrir e o encerra ao fechar.
-const { app, BrowserWindow, dialog, ipcMain, shell, Menu } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, shell, Menu, globalShortcut } = require("electron");
 const { spawn, execFile } = require("child_process");
 const path = require("path");
 const fs = require("fs");
@@ -9,6 +9,7 @@ const os = require("os");
 
 // mesma pasta de dados do serviço local (%APPDATA%\Selecktus: histórico e configuração)
 function pastaDados() {
+  if (process.env.SELECKTUS_DATA) return process.env.SELECKTUS_DATA; // mesma regra do serviço Python
   let base = process.env.APPDATA;
   if (!base) { try { base = app.getPath("appData"); } catch { base = path.join(os.homedir(), "AppData", "Roaming"); } }
   return path.join(base, "Selecktus");
@@ -99,6 +100,15 @@ async function criarJanela() {
     const url = await iniciarServidor();
     origem = new URL(url).origin;
     await janela.loadURL(url);
+    // atalhos globais do assistente de voz: falar e interromper (funcionam com a janela em segundo plano)
+    const atalhos = { "CommandOrControl+Alt+V": "falar", "CommandOrControl+Alt+End": "interromper" };
+    const ocupados = [];
+    for (const [tecla, nome] of Object.entries(atalhos)) {
+      let ok = false;
+      try { ok = globalShortcut.register(tecla, () => { if (janela) janela.webContents.send("selecktus:atalho", nome); }); } catch {}
+      if (!ok) ocupados.push(tecla.replace("CommandOrControl", "Ctrl"));
+    }
+    if (ocupados.length) janela.webContents.send("selecktus:atalho", "ocupado:" + ocupados.join(", "));
     if (process.env.SELECKTUS_BENCH) { // modo de medição: roda o benchmark do cérebro, grava o JSON e fecha
       setTimeout(async () => {
         try {
@@ -136,3 +146,4 @@ app.on("second-instance", () => { if (janela) { if (janela.isMinimized()) janela
 app.whenReady().then(criarJanela);
 app.on("window-all-closed", () => { pararServidor(); app.quit(); });
 app.on("before-quit", pararServidor);
+app.on("will-quit", () => globalShortcut.unregisterAll());

@@ -5,4 +5,5 @@ const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("selecktusDesktop", {
   escolherPasta: (inicial) => ipcRenderer.invoke("selecktus:escolher-pasta", inicial || ""),
   versao: () => ipcRenderer.invoke("selecktus:versao"),
+  onAtalho: (cb) => ipcRenderer.on("selecktus:atalho", (_e, nome) => cb(String(nome))),
 });

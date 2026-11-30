@@ -358,6 +358,11 @@ function conectar() {
       aoVivo(dados);
       if (S.sel === dados.nodo && S.detalhe) { S.detalhe.eventos = S.detalhe.eventos || []; S.detalhe.eventos.push(dados.ev); const b = $("#eventos"); if (b) { b.append(evEl(dados.ev)); b.scrollTop = b.scrollHeight; } }
     } else if (tipo === "pulso") { if (S.tarefa && dados.tarefa === S.tarefa.id) pulsoExecucao(dados); }
+    else if (tipo === "voz") vozEstado(dados);
+    else if (tipo === "voz_nivel") $("#voz-nivel").style.width = Math.round(dados.nivel * 100) + "%";
+    else if (tipo === "voz_intencao") vozIntencao(dados);
+    else if (tipo === "voz_resultado") vozResultado(dados);
+    else if (tipo === "voz_controle") vozControle(dados);
     else if (tipo === "mensagem") { addMensagem(dados); if (dados.tipo === "resultado" || dados.tipo === "interrompida") $("#ao-vivo").hidden = true; }
   };
   es.onopen = () => carregar();
@@ -366,6 +371,7 @@ async function carregar() {
   const d = await api("/api/estado");
   S.config = d.config; S.status = d.status; S.mensagens = d.mensagens; S.tarefas = d.tarefas;
   aplicarLeve(!!d.config.modo_leve);
+  vozCarregar();
   if (d.versao) { $("#versao").textContent = "v" + d.versao; document.title = "Selecktus " + d.versao; }
   renderTopo(); renderPills(); aplicarTarefa(d.tarefa); renderMensagens(); renderHistorico(); primeiroUso();
 }
@@ -437,3 +443,110 @@ $("#proj-fechar").addEventListener("click", () => Cerebro.fechar());
 $("#proj-atualizar").addEventListener("click", () => Cerebro.recarregar());
 $("#proj-pasta").addEventListener("click", () => $("#btn-pasta").click());
 conectar();
+
+// ------------------------------------------------------------------ assistente de voz (transcrição local, Vosk)
+const VOZ_ESTADO = { desligado: "Microfone desligado", carregando: "Carregando reconhecedor…", aguardando: "Aguardando “Selecktus”",
+  ouvindo: "Ouvindo…", processando: "Processando…", executando: "Executando…", erro: "Microfone indisponível" };
+const VOZ = { estado: "desligado", falada: false, contagens: {} };
+function vozEstado(d) {
+  VOZ.estado = d.estado;
+  const chip = $("#voz-estado"); chip.textContent = d.estado === "erro" && d.erro ? d.erro : (d.descricao && d.estado === "executando" ? "Executando: " + d.descricao : VOZ_ESTADO[d.estado] || d.estado);
+  chip.className = "voz-estado " + d.estado;
+  $("#voz").dataset.estado = d.estado;
+  $("#voz-mic").setAttribute("aria-pressed", String(["ouvindo", "aguardando", "carregando"].includes(d.estado)));
+  $("#voz-parcial").textContent = d.parcial || (d.estado === "processando" && d.texto ? "“" + d.texto + "”" : "");
+  if (typeof d.palavra_chave === "boolean") $("#voz-palavra").checked = d.palavra_chave;
+  if (d.aviso) toast(d.aviso);
+  if (d.estado === "erro" && d.erro) toast(d.erro);
+  if (!["ouvindo", "aguardando"].includes(d.estado)) $("#voz-nivel").style.width = "0";
+}
+function falar(t) {
+  if (!VOZ.falada || !window.speechSynthesis) return;
+  const u = new SpeechSynthesisUtterance(t); u.lang = "pt-BR";
+  const v = speechSynthesis.getVoices().find((x) => x.lang === "pt-BR"); if (v) u.voice = v;
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+function msgVoz(cls, ...conteudo) {
+  const e = el("div", { class: "msg selecktus msg-voz " + (cls || "") }, el("div", { class: "quem" }, "Selecktus · voz", el("time", { text: hora(Date.now() / 1000) })), ...conteudo);
+  const box = $("#mensagens"); box.append(e); box.scrollTop = box.scrollHeight; return e;
+}
+function responderVoz(id, escolha, card) {
+  clearInterval(VOZ.contagens[id]); delete VOZ.contagens[id];
+  if (card) card.querySelectorAll("button").forEach((b) => (b.disabled = true));
+  return api("/api/voz/responder", { id, escolha }).catch(() => {});
+}
+function vozIntencao(it) {
+  const ouvido = el("div", { class: "dica", text: `Ouvi: “${it.ouvido}” · confiança ${Math.round((it.confianca || 0) * 100)}%` });
+  if (it.origem === "ditado") { // ditado: o texto vai para a caixa para o usuário corrigir antes de enviar
+    const caixa = $("#texto"); caixa.value = (caixa.value ? caixa.value + " " : "") + it.texto; caixa.focus();
+    const simples = ["youtube_abrir", "youtube_pesquisar", "abrir_app", "clicar"].includes(it.tipo);
+    const card = msgVoz("", el("div", { text: "Transcrição colocada na caixa de texto. Corrija se precisar e envie." }), ouvido);
+    if (simples) card.append(el("div", { class: "opcoes" }, el("button", { class: "mini", onclick: () => { responderVoz(it.id, "executar", card); caixa.value = ""; } }, "Executar: " + it.descricao)));
+    return;
+  }
+  if (["youtube_abrir", "youtube_pesquisar", "abrir_app", "clicar"].includes(it.tipo)) { msgVoz("", el("div", { text: "→ " + it.descricao }), ouvido); return; }
+  if (it.tipo === "confirmar") {
+    const card = msgVoz("aprovacao", el("b", { text: "Confirmação necessária" }), el("div", {}, "Ação: ", el("b", { text: it.acao })), el("div", {}, "Alvo: ", el("b", { text: it.alvo })), ouvido);
+    card.append(el("div", { class: "opcoes" }, el("button", { class: "mini", onclick: () => responderVoz(it.id, "confirmar", card) }, "Confirmar"),
+      el("button", { class: "sec mini", onclick: () => responderVoz(it.id, "cancelar", card) }, "Cancelar")));
+    falar(`Confirma: ${it.acao}, ${it.alvo}?`); return;
+  }
+  if (it.tipo === "esclarecer") {
+    const card = msgVoz("aprovacao", el("b", { text: "Pode esclarecer?" }), el("div", { text: it.descricao }), ouvido);
+    card.append(el("div", { class: "opcoes" },
+      el("button", { class: "mini", onclick: () => { responderVoz(it.id, "cancelar", card); $("#texto").value = it.texto; $("#texto").focus(); } }, "Corrigir no texto"),
+      el("button", { class: "sec mini", onclick: () => responderVoz(it.id, "tarefa", card) }, "Enviar como tarefa"),
+      el("button", { class: "sec mini", onclick: () => responderVoz(it.id, "cancelar", card) }, "Cancelar")));
+    falar("Não entendi bem. Pode repetir?"); return;
+  }
+  if (it.tipo === "tarefa") { // tarefa de programação: contagem curta para corrigir ou cancelar
+    let s = 6;
+    const info = el("div", { text: `Enviar aos agentes em ${s}s (${$("#papeis").style.display === "none" ? "modo atual" : "Trabalhar juntos"}): “${it.texto}”` });
+    const card = msgVoz("", info, ouvido);
+    card.append(el("div", { class: "opcoes" }, el("button", { class: "mini", onclick: () => responderVoz(it.id, "executar", card) }, "Enviar agora"),
+      el("button", { class: "sec mini", onclick: () => { responderVoz(it.id, "cancelar", card); $("#texto").value = it.texto; $("#texto").focus(); } }, "Corrigir"),
+      el("button", { class: "sec mini", onclick: () => responderVoz(it.id, "cancelar", card) }, "Cancelar")));
+    VOZ.contagens[it.id] = setInterval(() => { s--; info.firstChild.textContent = info.textContent.replace(/em \d+s/, `em ${s}s`); if (s <= 0) { responderVoz(it.id, "executar", card); abrirAba("exec"); } }, 1000);
+  }
+}
+function vozResultado(r) {
+  if (r.cancelado) { msgVoz("", el("div", { class: "dica", text: "Cancelado: " + r.descricao })); return; }
+  if (r.ok) { msgVoz("", el("div", { text: "✓ " + r.descricao + (r.janela ? ` · ${r.janela}` : "") + (r.metodo ? ` · ${r.metodo}` : "") })); falar(r.descricao); }
+  else { msgVoz("erro", el("div", { text: "✗ " + r.descricao + ": " + (r.erro || "falhou") })); falar("Não consegui. " + (r.erro || "")); }
+}
+function vozControle(d) {
+  const b = $("#voz-controle");
+  if (d.fim) { b.hidden = true; if (d.interrompido) toast("Assistente interrompido."); return; }
+  b.hidden = false; b.replaceChildren(el("b", { text: "Controlando: " }), `${d.janela}${d.processo ? " (" + d.processo + ")" : ""} — ${d.acao || ""} · Ctrl+Alt+End interrompe`);
+}
+function vozInterromper() {
+  Object.keys(VOZ.contagens).forEach((id) => { clearInterval(VOZ.contagens[id]); delete VOZ.contagens[id]; });
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  api("/api/voz/interromper");
+}
+async function vozCarregar() {
+  try {
+    const v = await api("/api/voz/estado");
+    VOZ.falada = !!v.resposta_falada; $("#voz-falada").checked = VOZ.falada;
+    $("#voz-privacidade").textContent = v.modelo
+      ? `🔒 Transcrição local (Vosk ${v.modelo}): nenhum áudio sai do PC e nenhum áudio é salvo. Microfone: ${v.microfone || "não encontrado"}. Apps autorizados: ${v.apps.join(", ")}.`
+      : "Modelo de voz não instalado: o ditado e a palavra-chave ficam indisponíveis; digite normalmente.";
+    vozEstado({ estado: v.estado, palavra_chave: v.palavra_chave, erro: v.erro });
+  } catch {}
+}
+$("#voz-mic").addEventListener("click", () => api("/api/voz/ditar"));
+$("#voz-palavra").addEventListener("change", (e) => api("/api/voz/palavra", { ligar: e.target.checked }));
+$("#voz-falada").addEventListener("change", (e) => { VOZ.falada = e.target.checked; api("/api/voz/resposta-falada", { ligar: VOZ.falada }); });
+$("#voz-desligar").addEventListener("click", () => { $("#voz-palavra").checked = false; api("/api/voz/desligar"); });
+$("#voz-mais").addEventListener("click", () => { const o = $("#voz-opcoes"); o.hidden = !o.hidden; $("#voz-mais").setAttribute("aria-expanded", String(!o.hidden)); });
+if (window.selecktusDesktop && window.selecktusDesktop.onAtalho) {
+  window.selecktusDesktop.onAtalho((n) => { // atalhos globais (Electron)
+    if (n.startsWith("ocupado:")) toast("Atalho global ocupado por outro programa: " + n.slice(8) + ". Use o botão do microfone.");
+    else if (n === "falar") api("/api/voz/ditar"); else vozInterromper();
+  });
+} else {
+  document.addEventListener("keydown", (e) => { // navegador: atalhos só com a janela em foco
+    if (e.ctrlKey && e.altKey && e.code === "KeyV") { e.preventDefault(); api("/api/voz/ditar"); }
+    if (e.ctrlKey && e.altKey && e.key === "End") { e.preventDefault(); vozInterromper(); }
+  });
+}
