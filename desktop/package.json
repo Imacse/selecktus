@@ -1,7 +1,7 @@
 {
   "name": "selecktus",
   "productName": "Selecktus",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Claude Code e OpenAI Codex no mesmo chat",
   "main": "main.js",
   "author": "Selecktus",
