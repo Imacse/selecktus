@@ -400,7 +400,9 @@ class Orchestrator:
                         full_access=bool(node.get("acesso_total")),
                         servers=self._server_names(),
                         inject_blender_for_claude=bool(self.store.state["config"].get("blender_no_claude", True)))
-        res_keys = sorted(resources or (["pasta:" + t["pasta"].lower()] if write else []))
+        # escrita exige a trava da pasta; a revisão (somente leitura) também a segura, para que nenhuma
+        # correção ou outra escrita comece no mesmo projeto antes de a revisão terminar
+        res_keys = sorted(resources or (["pasta:" + t["pasta"].lower()] if (write or tipo == "revisar") else []))
         locks = [self.res_locks.setdefault(k, threading.Lock()) for k in res_keys]
         node["estado"], node["motivo"] = "na_fila", ("aguardando escrita: " + ", ".join(res_keys)) if locks else ""
         self._node_changed(t, node)

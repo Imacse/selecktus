@@ -114,6 +114,21 @@ class TestJuntos(Base):
         kinds = {k for k, _ in self.events}
         self.assertTrue({"pulso", "nodo", "evento", "mensagem"} <= kinds)
 
+    def test_revisao_trava_escrita_no_projeto(self):
+        o = self.make()
+        travado = []
+        emit_original = o.emit
+
+        def espiao(k, d):
+            emit_original(k, d)
+            if k == "nodo" and d["nodo"]["id"] == "revisar" and d["nodo"]["estado"] == "em_execucao":
+                lk = o.res_locks.get("pasta:" + self.proj.lower())
+                travado.append(bool(lk and lk.locked()))
+        o.emit = espiao
+        o.submit("Corrija soma")
+        self.wait()
+        self.assertTrue(travado and all(travado), "a revisão deve segurar a trava de escrita da pasta")
+
     def test_revisao_pede_correcao_uma_rodada(self):
         os.environ["FAKE_CLAUDE_SCENARIO"] = "review_changes"
         o = self.make()

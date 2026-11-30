@@ -26,6 +26,7 @@ DEFAULT_CONFIG = {
     "implementador": "codex",    # no modo juntos; o revisor/planejador é o outro
     "max_correcoes": 1,
     "blender_no_claude": True,   # injeta o MCP do Blender no Claude via --mcp-config
+    "modo_leve": False,          # cérebro com menos brilho, névoa, resolução e pulsos
 }
 
 

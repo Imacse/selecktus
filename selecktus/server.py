@@ -94,7 +94,7 @@ class App:
         if path == "/api/estado":
             return self.snapshot()
         if path == "/api/config":
-            for k in ("modo", "implementador", "max_correcoes", "blender_no_claude"):
+            for k in ("modo", "implementador", "max_correcoes", "blender_no_claude", "modo_leve"):
                 if k in body:
                     v = body[k]
                     if k == "modo" and v not in ("juntos", "claude", "codex"):

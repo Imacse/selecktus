@@ -151,7 +151,7 @@ function msgEl(m) {
         onclick: () => api("/api/responder", { aprovacao: ap.id, escolha: o.id }) }, o.rotulo))));
     }
   }
-  if (m.nodo) e.addEventListener("click", () => selecionar(m.nodo));
+  if (m.nodo) e.addEventListener("click", () => { abrirAba("exec"); selecionar(m.nodo); });
   return e;
 }
 function addMensagem(m) {
@@ -182,18 +182,108 @@ function aoVivo(d) {
   else if (ev.t === "start") s = "iniciou o processo";
   else return;
   const box = $("#ao-vivo"); box.hidden = false; box.replaceChildren(el("b", { text: `${NOME[ev.agente]} · ${n ? n.titulo : ""}: ` }), s);
+  VIVO[d.nodo] = s; const v = document.getElementById("vivo-" + d.nodo); if (v) v.textContent = s;
 }
 
-// ------------------------------------------------------------------ nuvem neural (web/nuvem.js)
-function renderGrafo() {
+// ------------------------------------------------------------------ abas do painel central
+function abrirAba(nome) {
+  const mapa = nome === "mapa";
+  $("#aba-mapa").setAttribute("aria-selected", String(mapa)); $("#aba-exec").setAttribute("aria-selected", String(!mapa));
+  $("#aba-mapa").tabIndex = mapa ? 0 : -1; $("#aba-exec").tabIndex = mapa ? -1 : 0;
+  $("#painel-mapa").hidden = !mapa; $("#painel-exec").hidden = mapa;
+  if (!mapa && Cerebro.estaAberto()) Cerebro.fechar();
+  Cerebro.definirVisivel(mapa); // pausa a animação do cérebro quando o mapa está oculto
+  if (!mapa) renderExecucao();
+}
+
+// ------------------------------------------------------------------ aba Execução
+const VIVO = {};
+function renderGrafo() { renderExecucao(); sinalAba(); }
+function sinalAba() {
+  const t = S.tarefa, sinal = $("#aba-exec-sinal");
+  const pend = t ? t.aprovacoes.filter((a) => !a.resolvida).length : 0;
+  sinal.hidden = !(pend || (t && t.status === "executando"));
+  sinal.className = "sinal " + (pend ? "pendente" : "rodando");
+  sinal.textContent = pend ? `⚠ ${pend}` : "●";
+  sinal.title = pend ? `${pend} aprovação(ões) pendente(s)` : "Tarefa em execução";
+}
+function chipEstado(e) { return el("span", { class: "estado " + e, text: ESTADO[e] || e }); }
+function renderExecucao() {
+  sinalAba();
+  const box = $("#execucao"); if (!box || $("#painel-exec").hidden) return;
   const t = S.tarefa;
-  $("#grafo-vazio").hidden = !!(t && t.nodes.length) && !Cerebro.estaAberto();
-  Nuvem.definirTarefa(t, S.sel);
+  box.replaceChildren();
+  if (!t) { box.append(el("p", { class: "dica vazio-exec", text: "Nenhuma tarefa ainda. Envie um pedido na conversa e acompanhe aqui o plano, os agentes, os testes e o resultado." })); return; }
+  const rodando = t.status === "executando";
+  const modo = t.modo === "juntos" ? `Trabalhar juntos — ${NOME[t.papeis.planejador]} planeja e revisa, ${NOME[t.papeis.implementador]} implementa e testa` : "Só " + NOME[t.modo];
+  const pendentes = t.aprovacoes.filter((a) => !a.resolvida);
+  box.append(el("div", { class: "exec-cab" },
+    el("div", {}, el("div", { class: "exec-pedido", text: t.pedido }), el("div", { class: "meta", text: modo })),
+    el("div", { class: "exec-acoes" }, el("span", { class: "chip", text: TSTATUS[t.status] || t.status }),
+      el("button", { class: "perigo mini", disabled: !rodando, onclick: () => api("/api/parar") }, "Parar"),
+      ["interrompida", "pausada", "erro"].includes(t.status) && !pendentes.length ? el("button", { class: "sec mini", onclick: () => api("/api/retomar", { tarefa: t.id }) }, "Retomar") : null)));
+  // aprovações pendentes
+  for (const ap of pendentes) {
+    box.append(el("div", { class: "exec-aprov", role: "alert" }, el("b", { text: "Aprovação pendente" }), el("p", { text: ap.texto }),
+      el("div", { class: "opcoes" }, ap.opcoes.map((o, i) => el("button", { class: i ? "sec mini" : "mini", onclick: () => api("/api/responder", { aprovacao: ap.id, escolha: o.id }) }, o.rotulo)))));
+  }
+  // plano apresentado pela IA
+  const plan = t.nodes.find((n) => n.tipo === "planejar"), st = plan && plan.estruturado;
+  if (plan) {
+    const sec = el("section", { class: "exec-sec" }, el("h4", {}, "Plano ", el("span", { class: "ag " + plan.agente, text: "· " + (NOME[plan.agente] || plan.agente) })));
+    if (st && st.plano) {
+      sec.append(el("ol", {}, st.plano.map((p) => el("li", { text: p }))));
+      if (st.criterios && st.criterios.length) sec.append(el("div", { class: "meta", text: "Critérios de aceitação:" }), el("ul", {}, st.criterios.map((c) => el("li", { text: c }))));
+    } else sec.append(el("p", { class: "dica", text: plan.estado === "em_execucao" ? "O planejador está inspecionando o projeto…" : "Plano ainda não disponível." }));
+    box.append(sec);
+  }
+  // etapas (cartões): agente responsável, progresso, testes
+  const lista = el("div", { class: "exec-etapas" });
+  for (const n of t.nodes) {
+    if (n.tipo === "pedido") continue;
+    const dur = n.inicio ? Math.round(((n.fim || Date.now() / 1000) - n.inicio)) + " s" : "";
+    const tt = n.testes || {}, temTestes = tt.rodou && tt.rodou.length;
+    const card = el("button", { class: `exec-card ${n.estado}${S.sel === n.id ? " sel" : ""}`, "data-no": n.id, onclick: () => selecionar(n.id) },
+      el("span", { class: "exec-ico", text: ICONE[n.tipo] || "•" }),
+      el("span", { class: "exec-corpo" },
+        el("span", { class: "exec-linha1" }, el("b", { text: n.titulo }), chipEstado(n.estado)),
+        el("span", { class: "exec-linha2" }, el("span", { class: "ag " + n.agente, text: NOME[n.agente] || n.agente }),
+          n.escrita != null ? (n.escrita ? " · com escrita" : " · somente leitura") : "",
+          dur ? el("span", { class: "exec-dur", "data-inicio": n.estado === "em_execucao" ? n.inicio : null, text: " · " + dur }) : "",
+          (n.arquivos || []).length ? ` · ${n.arquivos.length} arquivo(s)` : "",
+          temTestes ? ` · testes: ${(tt.passou || []).length}/${tt.rodou.length} passaram${(tt.falhou || []).length ? `, ${tt.falhou.length} falharam` : ""}` : ""),
+        n.motivo ? el("span", { class: "exec-motivo", text: n.motivo }) : null,
+        n.estado === "em_execucao" ? el("span", { class: "exec-vivo", id: "vivo-" + n.id, text: VIVO[n.id] || "trabalhando…" }) : null,
+        n.estado === "em_execucao" ? el("span", { class: "exec-barra" }) : null));
+    lista.append(card);
+  }
+  box.append(el("section", { class: "exec-sec" }, el("h4", { text: "Etapas" }), lista));
+  // resultado
+  const r = t.resumo_final;
+  if (r) {
+    const sec = el("section", { class: "exec-sec exec-res" }, el("h4", { text: "Resultado" }));
+    sec.append(el("p", {}, r.veredito ? `Revisão: ${r.veredito === "aprovado" ? "aprovada" : "pede mudanças"}. ` : "", `${r.mudancas.length} arquivo(s) alterado(s). Testes: rodou ${r.testes.rodou.length}, passou ${r.testes.passou.length}, falhou ${r.testes.falhou.length}.`));
+    if (r.mudancas.length) sec.append(el("ul", {}, r.mudancas.slice(0, 30).map((c) => el("li", {}, el("code", { text: c.caminho }), " — " + c.tipo))));
+    if (r.pendencias.length) sec.append(el("div", { class: "meta", text: "Pendências:" }), el("ul", {}, r.pendencias.map((p) => el("li", { text: p }))));
+    box.append(sec);
+  }
+}
+// duração ao vivo das etapas em execução (sem redesenhar a aba inteira)
+setInterval(() => {
+  if ($("#painel-exec").hidden) return;
+  document.querySelectorAll(".exec-dur[data-inicio]").forEach((e) => { e.textContent = " · " + Math.round(Date.now() / 1000 - Number(e.dataset.inicio)) + " s"; });
+}, 1000);
+function pulsoExecucao(d) { // pulso real do orquestrador: o cartão de destino pisca na cor do agente que entregou o trabalho
+  const c = document.querySelector(`.exec-card[data-no="${CSS.escape(d.para)}"]`);
+  if (!c) return;
+  c.style.setProperty("--cor-pulso", { claude: "#ff9a5a", codex: "#3ee0b0" }[d.agente_de] || "#9fb3ff");
+  c.classList.remove("pulso"); void c.offsetWidth; c.classList.add("pulso");
 }
 
 // ------------------------------------------------------------------ detalhes
 async function selecionar(id) {
-  S.sel = id; Nuvem.selecionar(id);
+  S.sel = id;
+  document.querySelectorAll(".exec-card").forEach((c) => c.classList.toggle("sel", c.dataset.no === id));
   try { S.detalhe = await api("/api/nodo", { id }); } catch { return; }
   renderDetalhe();
 }
@@ -267,7 +357,7 @@ function conectar() {
     } else if (tipo === "evento") {
       aoVivo(dados);
       if (S.sel === dados.nodo && S.detalhe) { S.detalhe.eventos = S.detalhe.eventos || []; S.detalhe.eventos.push(dados.ev); const b = $("#eventos"); if (b) { b.append(evEl(dados.ev)); b.scrollTop = b.scrollHeight; } }
-    } else if (tipo === "pulso") { if (S.tarefa && dados.tarefa === S.tarefa.id) Nuvem.pulso(dados.de, dados.para, dados); }
+    } else if (tipo === "pulso") { if (S.tarefa && dados.tarefa === S.tarefa.id) pulsoExecucao(dados); }
     else if (tipo === "mensagem") { addMensagem(dados); if (dados.tipo === "resultado" || dados.tipo === "interrompida") $("#ao-vivo").hidden = true; }
   };
   es.onopen = () => carregar();
@@ -275,6 +365,7 @@ function conectar() {
 async function carregar() {
   const d = await api("/api/estado");
   S.config = d.config; S.status = d.status; S.mensagens = d.mensagens; S.tarefas = d.tarefas;
+  aplicarLeve(!!d.config.modo_leve);
   if (d.versao) { $("#versao").textContent = "v" + d.versao; document.title = "Selecktus " + d.versao; }
   renderTopo(); renderPills(); aplicarTarefa(d.tarefa); renderMensagens(); renderHistorico(); primeiroUso();
 }
@@ -289,7 +380,7 @@ $("#form").addEventListener("submit", async (e) => {
   const texto = $("#texto").value.trim(); if (!texto) return;
   if (!S.config.pasta) { toast("Escolha a pasta do projeto primeiro."); return; }
   $("#btn-enviar").disabled = true;
-  try { await api("/api/enviar", { texto }); $("#texto").value = ""; S.sel = null; S.detalhe = null; renderDetalhe(); }
+  try { await api("/api/enviar", { texto }); $("#texto").value = ""; S.sel = null; S.detalhe = null; renderDetalhe(); abrirAba("exec"); }
   catch { $("#btn-enviar").disabled = false; }
 });
 $("#texto").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.ctrlKey) $("#form").requestSubmit(); });
@@ -329,14 +420,17 @@ Cerebro.iniciar({
       $(".painel.detalhes").style.visibility = k > 0.98 ? "hidden" : "";
       if (k === 0) { areas.style.gridTemplateColumns = ""; delete areas.dataset.larguras; }
     }
-    $("#nuvem").style.opacity = String(1 - k); $("#svg").style.opacity = String(1 - k);
     $("#mapa-wrap").classList.toggle("modo-projeto", k > 0.3);
-    $("#titulo-mapa").textContent = k > 0.5 ? "Mapa do projeto" : "Grafo de execução";
     $("#ctrl-projeto").setAttribute("aria-pressed", String(k > 0.5));
     if (k === 0) $("#projetos").hidden = true;
   },
 });
-Nuvem.iniciar({ wrap: $("#mapa-wrap"), canvas: $("#nuvem"), svg: $("#svg"), aoClicar: selecionar });
+$("#aba-mapa").addEventListener("click", () => abrirAba("mapa"));
+$("#aba-exec").addEventListener("click", () => abrirAba("exec"));
+$(".abas").addEventListener("keydown", (e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const ir = $("#aba-mapa").getAttribute("aria-selected") === "true" ? "exec" : "mapa"; abrirAba(ir); $(ir === "mapa" ? "#aba-mapa" : "#aba-exec").focus(); } });
+function aplicarLeve(v) { Cerebro.definirLeve(v); $("#ctrl-leve").setAttribute("aria-pressed", String(!!v)); }
+window.__modoLeve = aplicarLeve; // usado pelo modo de medição
+$("#ctrl-leve").addEventListener("click", () => { const v = $("#ctrl-leve").getAttribute("aria-pressed") !== "true"; aplicarLeve(v); api("/api/config", { modo_leve: v }); });
 $("#ctrl-vista").addEventListener("click", () => Cerebro.reiniciarVista());
 $("#ctrl-projeto").addEventListener("click", () => { if (!S.config.pasta) return toast("Escolha a pasta do projeto primeiro."); Cerebro.alternarProjeto(); });
 $("#proj-fechar").addEventListener("click", () => Cerebro.fechar());

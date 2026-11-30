@@ -99,6 +99,23 @@ async function criarJanela() {
     const url = await iniciarServidor();
     origem = new URL(url).origin;
     await janela.loadURL(url);
+    if (process.env.SELECKTUS_BENCH) { // modo de medição: roda o benchmark do cérebro, grava o JSON e fecha
+      setTimeout(async () => {
+        try {
+          // CPU somada de todos os processos do app (janela, GPU, serviço não incluso): repouso e minimizado
+          const espera = (ms) => new Promise((x) => setTimeout(x, ms));
+          const cpu = () => app.getAppMetrics().reduce((s, m) => s + m.cpu.percentCPUUsage, 0);
+          if (process.env.SELECKTUS_BENCH_LEVE) { await janela.webContents.executeJavaScript("window.__modoLeve && window.__modoLeve(true)"); await espera(1500); }
+          cpu(); await espera(10000); const cpuRepouso = cpu();
+          janela.minimize(); await espera(2000); cpu(); await espera(8000); const cpuMinimizado = cpu();
+          janela.restore(); await espera(2500);
+          const r = await janela.webContents.executeJavaScript("Cerebro.benchmark()");
+          r.cpu_repouso_pct = +cpuRepouso.toFixed(1); r.cpu_minimizado_pct = +cpuMinimizado.toFixed(1);
+          fs.writeFileSync(process.env.SELECKTUS_BENCH, JSON.stringify(r, null, 1));
+        } catch (e) { fs.writeFileSync(process.env.SELECKTUS_BENCH, JSON.stringify({ erro: String(e) })); }
+        app.quit();
+      }, 5000);
+    }
   } catch (e) {
     dialog.showErrorBox("Selecktus", "Não foi possível iniciar o Selecktus: " + e.message + "\n\nLog: " + logPath());
     app.quit();

@@ -50,15 +50,21 @@
   </section>
 
   <section class="painel grafo">
-    <div class="cab"><h2 id="titulo-mapa">Grafo de execução</h2><span id="tarefa-status" class="chip"></span></div>
-    <div class="mapa">
+    <div class="cab abas-cab">
+      <div class="abas" role="tablist" aria-label="Painel central">
+        <button type="button" role="tab" id="aba-mapa" aria-selected="true" aria-controls="painel-mapa" tabindex="0">Mapa do projeto</button>
+        <button type="button" role="tab" id="aba-exec" aria-selected="false" aria-controls="painel-exec" tabindex="-1">Execução <span id="aba-exec-sinal" class="sinal" hidden></span></button>
+      </div>
+      <span id="tarefa-status" class="chip"></span>
+    </div>
+    <div id="painel-mapa" class="mapa aba-corpo" role="tabpanel" aria-labelledby="aba-mapa">
       <div class="grafo-wrap" id="mapa-wrap">
-        <canvas id="cerebro" aria-hidden="true"></canvas><canvas id="nuvem" aria-hidden="true"></canvas>
-        <svg id="svg" aria-label="Grafo de execução: etapas da tarefa"></svg>
+        <canvas id="cerebro" role="img" aria-label="Cérebro 3D: clique para ver o mapa do projeto, arraste para girar"></canvas>
         <div id="grafo-vazio" class="vazio">Clique no cérebro para ver o mapa do projeto · arraste para girar</div>
         <div class="mapa-ctrl" role="toolbar" aria-label="Controles do mapa">
           <button type="button" id="ctrl-vista" class="sec mini" title="Voltar à vista inicial">⟲ Vista</button>
-          <button type="button" id="ctrl-projeto" class="sec mini" title="Mostrar/ocultar o mapa do projeto" aria-pressed="false">◎ Mapa do projeto</button>
+          <button type="button" id="ctrl-projeto" class="sec mini" title="Mostrar/ocultar a tabela Projetos" aria-pressed="false">◎ Projetos</button>
+          <button type="button" id="ctrl-leve" class="sec mini" title="Reduz brilho, névoa, resolução e pulsos" aria-pressed="false">⚡ Modo leve</button>
         </div>
       </div>
       <aside id="projetos" class="projetos" hidden aria-hidden="true" aria-label="Projetos">
@@ -75,10 +81,13 @@
         </div>
       </aside>
     </div>
-    <div class="legenda">
-      <span class="lg na_fila">na fila</span><span class="lg em_execucao">em execução</span><span class="lg concluido">concluído</span>
-      <span class="lg bloqueado">bloqueado</span><span class="lg erro">erro</span><span class="lg pulado">pulado</span>
-      <span class="lg ag claude" title="Halo e pulsos do Claude">Claude</span><span class="lg ag codex" title="Halo e pulsos do Codex">Codex</span>
+    <div id="painel-exec" class="aba-corpo" role="tabpanel" aria-labelledby="aba-exec" hidden>
+      <div id="execucao" class="exec" aria-live="polite"></div>
+      <div class="legenda">
+        <span class="lg na_fila">na fila</span><span class="lg em_execucao">em execução</span><span class="lg concluido">concluído</span>
+        <span class="lg bloqueado">bloqueado</span><span class="lg erro">erro</span><span class="lg pulado">pulado</span>
+        <span class="lg ag claude">Claude</span><span class="lg ag codex">Codex</span>
+      </div>
     </div>
   </section>
 
@@ -96,7 +105,6 @@
 </div>
 <div id="toast" class="toast" hidden></div>
 <script src="cerebro.js"></script>
-<script src="nuvem.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -70,9 +70,7 @@ code,pre{font-family:"Cascadia Code",Consolas,monospace;font-size:12px}
 .grafo-wrap{position:relative;flex:1;min-height:0;overflow:hidden;background:radial-gradient(ellipse at 50% 47%,#0c1230 0%,#070a12 70%)}
 .mapa{display:flex;flex:1;min-height:0}
 .grafo-wrap{min-width:0;touch-action:none}
-#cerebro,#nuvem,#svg{position:absolute;inset:0;width:100%;height:100%;display:block}
-#svg{pointer-events:none} #svg .no{pointer-events:auto}
-.modo-projeto #svg .no{pointer-events:none}
+#cerebro{position:absolute;inset:0;width:100%;height:100%;display:block}
 .modo-projeto .vazio{display:none}
 .mapa-ctrl{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:6px;z-index:2}
 .mapa-ctrl button{background:rgba(13,18,32,.75);backdrop-filter:blur(4px)}
@@ -152,3 +150,46 @@ details summary{cursor:pointer;color:var(--fraco);font-size:12px}
 table.mcp{width:100%;border-collapse:collapse;font-size:12.5px} table.mcp td,table.mcp th{padding:4px 6px;border-bottom:1px solid #121a2d;text-align:left}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#33141a;border:1px solid var(--erro);padding:9px 16px;border-radius:8px;z-index:20}
 a{color:#8fb5ff} a:hover{color:#c3d6ff}
+
+/* abas do painel central */
+.abas-cab{padding:6px 10px}
+.abas{display:flex;gap:2px}
+.abas [role=tab]{background:transparent;color:var(--fraco);font-weight:600;font-size:13px;padding:6px 12px;border-radius:8px 8px 0 0;border-bottom:2px solid transparent;display:flex;align-items:center;gap:6px}
+.abas [role=tab][aria-selected=true]{color:var(--txt);border-bottom-color:#5aebff;background:#10162b}
+.sinal{font-size:11px;padding:0 6px;border-radius:99px;line-height:16px}
+.sinal.rodando{color:var(--exec);animation:piscaf 1.2s ease-in-out infinite}
+.sinal.pendente{background:#3a2d0c;color:var(--bloq)}
+.aba-corpo{flex:1;min-height:0;display:flex;flex-direction:column}
+.mapa.aba-corpo{flex-direction:row}
+.aba-corpo[hidden]{display:none!important}
+.exec{flex:1;overflow:auto;padding:14px 16px}
+.vazio-exec{margin-top:30px;text-align:center}
+.exec-cab{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:12px}
+.exec-pedido{font-weight:600;font-size:15px;white-space:pre-wrap}
+.exec-acoes{display:flex;gap:6px;align-items:center;flex-shrink:0}
+.exec-aprov{border:1px solid var(--bloq);background:#2a2210;border-radius:10px;padding:10px 12px;margin-bottom:12px}
+.exec-aprov p{margin:6px 0}
+.exec-aprov .opcoes{display:flex;gap:6px;flex-wrap:wrap}
+.exec-sec{margin:14px 0}
+.exec-sec>h4{margin:0 0 8px;font-size:11px;text-transform:uppercase;letter-spacing:.9px;color:var(--fraco)}
+.exec-sec ol,.exec-sec ul{margin:4px 0;padding-left:20px}
+.exec-etapas{display:flex;flex-direction:column;position:relative}
+.exec-card{all:unset;box-sizing:border-box;display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border:1px solid var(--linha);border-left:3px solid var(--fila);border-radius:10px;background:var(--bg2);cursor:pointer;position:relative;margin-bottom:14px}
+.exec-card:not(:last-child)::after{content:"";position:absolute;left:24px;bottom:-15px;width:2px;height:14px;background:#2b3657}
+.exec-card:hover{border-color:#34406a}
+.exec-card:focus-visible{outline:2px solid #5aebff;outline-offset:2px}
+.exec-card.sel{box-shadow:inset 0 0 0 1px #5aebff}
+.exec-card.em_execucao{border-left-color:var(--exec)} .exec-card.concluido{border-left-color:var(--ok)}
+.exec-card.bloqueado{border-left-color:var(--bloq)} .exec-card.erro{border-left-color:var(--erro)} .exec-card.pulado{opacity:.6}
+.exec-ico{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#0b1122;border:1px solid var(--linha);flex-shrink:0}
+.exec-corpo{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.exec-linha1{display:flex;gap:8px;align-items:center}
+.exec-linha2{font-size:12px;color:var(--fraco)}
+.exec-motivo{font-size:12px;color:var(--bloq)}
+.exec-vivo{font-size:12px;color:var(--exec);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.exec-barra{height:3px;border-radius:2px;background:linear-gradient(90deg,transparent,var(--exec),transparent);background-size:200% 100%;animation:barra 1.4s linear infinite}
+@keyframes barra{from{background-position:200% 0}to{background-position:-200% 0}}
+.exec-card.pulso{animation:pulsocard 1s ease-out}
+@keyframes pulsocard{0%{box-shadow:0 0 0 0 var(--cor-pulso)}40%{box-shadow:0 0 0 4px var(--cor-pulso)}100%{box-shadow:0 0 0 0 transparent}}
+.exec-res{border-top:1px solid var(--linha);padding-top:10px}
+@media (prefers-reduced-motion: reduce){.exec-barra,.sinal.rodando,.exec-card.pulso{animation:none}}
