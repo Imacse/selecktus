@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>Selecktus</title>
+<style>
+  html,body{margin:0;height:100%;background:#070a12;color:#dbe3f4;font-family:"Segoe UI",system-ui,sans-serif}
+  body{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:18px;
+       background:radial-gradient(ellipse at 50% 45%,#16205a 0%,#0c1230 35%,#070a12 70%)}
+  .pulso{width:14px;height:14px;border-radius:50%;background:#9fb3ff;box-shadow:0 0 22px 8px #5b7cff;animation:p 1.4s ease-in-out infinite}
+  @keyframes p{50%{transform:scale(1.6);opacity:.5}}
+  @media (prefers-reduced-motion: reduce){.pulso{animation:none}}
+  p{color:#8592b0;margin:0}
+</style>
+</head>
+<body><div class="pulso"></div><h1 style="margin:0;font-weight:600">Selecktus</h1><p>Iniciando o serviço local…</p></body>
+</html>

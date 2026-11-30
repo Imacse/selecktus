@@ -1,0 +1,121 @@
+"use strict";
+// Camada desktop do Selecktus: janela própria (Chromium embutido no Electron, sem Edge/WebView2).
+// Inicia o serviço local (Python empacotado) ao abrir e o encerra ao fechar.
+const { app, BrowserWindow, dialog, ipcMain, shell, Menu } = require("electron");
+const { spawn, execFile } = require("child_process");
+const path = require("path");
+const fs = require("fs");
+const os = require("os");
+
+// mesma pasta de dados do serviço local (%APPDATA%\Selecktus: histórico e configuração)
+function pastaDados() {
+  let base = process.env.APPDATA;
+  if (!base) { try { base = app.getPath("appData"); } catch { base = path.join(os.homedir(), "AppData", "Roaming"); } }
+  return path.join(base, "Selecktus");
+}
+// dados da janela (cache do Chromium) separados dos dados do app
+app.setPath("userData", path.join(pastaDados(), "janela-desktop"));
+app.setAppUserModelId("io.github.imacse.selecktus");
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+}
+
+let janela = null;
+let servidor = null;
+let origem = null;
+let encerrando = false;
+
+function logPath() {
+  return path.join(pastaDados(), "servidor-desktop.log");
+}
+
+function comandoServidor() {
+  const args = ["--sem-janela", "--pai", String(process.pid)];
+  if (app.isPackaged) {
+    return { cmd: path.join(process.resourcesPath, "servidor", "selecktus-servidor.exe"), args, cwd: path.join(process.resourcesPath, "servidor") };
+  }
+  // desenvolvimento: usa o Python do sistema e o código do repositório
+  return { cmd: "py", args: ["-m", "selecktus", ...args], cwd: path.join(__dirname, "..") };
+}
+
+function iniciarServidor() {
+  return new Promise((resolve, reject) => {
+    const { cmd, args, cwd } = comandoServidor();
+    fs.mkdirSync(path.dirname(logPath()), { recursive: true });
+    const log = fs.createWriteStream(logPath(), { flags: "w" });
+    servidor = spawn(cmd, args, { cwd, windowsHide: true, env: { ...process.env, PYTHONIOENCODING: "utf-8" } });
+    let buffer = "";
+    const prazo = setTimeout(() => reject(new Error("O serviço local não respondeu em 40 segundos.")), 40000);
+    servidor.stdout.on("data", (d) => {
+      const txt = d.toString("utf8");
+      buffer += txt;
+      // não grava o token no log
+      log.write(txt.replace(/t=[A-Za-z0-9_-]+/g, "t=[REDIGIDO]"));
+      const m = buffer.match(/http:\/\/127\.0\.0\.1:\d+\/\?t=[A-Za-z0-9_-]+/);
+      if (m) { clearTimeout(prazo); resolve(m[0]); }
+    });
+    servidor.stderr.on("data", (d) => log.write(d.toString("utf8").replace(/t=[A-Za-z0-9_-]+/g, "t=[REDIGIDO]")));
+    servidor.on("error", (e) => { clearTimeout(prazo); reject(e); });
+    servidor.on("exit", (code) => {
+      clearTimeout(prazo);
+      if (!encerrando) {
+        if (!janela) reject(new Error(`O serviço local terminou (código ${code}).`));
+        else dialog.showErrorBox("Selecktus", `O serviço local do Selecktus parou (código ${code}). Veja o log em:\n${logPath()}`);
+      }
+    });
+  });
+}
+
+function pararServidor() {
+  if (!servidor || servidor.exitCode !== null) return;
+  encerrando = true;
+  // encerra o serviço e os agentes que ele iniciou (árvore de processos)
+  try { execFile("taskkill", ["/T", "/F", "/PID", String(servidor.pid)], { windowsHide: true }); } catch { servidor.kill(); }
+}
+
+async function criarJanela() {
+  janela = new BrowserWindow({
+    width: 1500, height: 920, minWidth: 1000, minHeight: 640,
+    title: "Selecktus", backgroundColor: "#070a12", show: false, autoHideMenuBar: true,
+    icon: app.isPackaged ? undefined : path.join(__dirname, "..", "packaging", "selecktus.ico"),
+    webPreferences: { preload: path.join(__dirname, "preload.js"), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  Menu.setApplicationMenu(null);
+  janela.once("ready-to-show", () => janela.show());
+  janela.on("closed", () => { janela = null; });
+
+  // navegação restrita ao serviço local; links externos abrem no navegador padrão
+  janela.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//.test(url) && !url.startsWith(origem)) shell.openExternal(url);
+    return { action: "deny" };
+  });
+  janela.webContents.on("will-navigate", (e, url) => {
+    if (!url.startsWith(origem)) { e.preventDefault(); if (/^https?:\/\//.test(url)) shell.openExternal(url); }
+  });
+
+  await janela.loadFile(path.join(__dirname, "carregando.html")).catch(() => {});
+  try {
+    const url = await iniciarServidor();
+    origem = new URL(url).origin;
+    await janela.loadURL(url);
+  } catch (e) {
+    dialog.showErrorBox("Selecktus", "Não foi possível iniciar o Selecktus: " + e.message + "\n\nLog: " + logPath());
+    app.quit();
+  }
+}
+
+ipcMain.handle("selecktus:escolher-pasta", async (_e, inicial) => {
+  const r = await dialog.showOpenDialog(janela, {
+    title: "Selecktus — escolha a pasta do projeto",
+    defaultPath: inicial || os.homedir(),
+    properties: ["openDirectory", "createDirectory"],
+  });
+  return r.canceled ? null : r.filePaths[0];
+});
+ipcMain.handle("selecktus:versao", () => app.getVersion());
+
+app.on("second-instance", () => { if (janela) { if (janela.isMinimized()) janela.restore(); janela.focus(); } });
+app.whenReady().then(criarJanela);
+app.on("window-all-closed", () => { pararServidor(); app.quit(); });
+app.on("before-quit", pararServidor);

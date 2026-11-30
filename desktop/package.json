@@ -1,0 +1,71 @@
+{
+  "name": "selecktus",
+  "productName": "Selecktus",
+  "version": "0.3.0",
+  "description": "Claude Code e OpenAI Codex no mesmo chat",
+  "main": "main.js",
+  "author": "Selecktus",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64 --publish never"
+  },
+  "build": {
+    "appId": "io.github.imacse.selecktus",
+    "productName": "Selecktus",
+    "copyright": "Selecktus",
+    "directories": {
+      "output": "../release",
+      "buildResources": "../packaging"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "carregando.html",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../build/dist/selecktus-servidor",
+        "to": "servidor"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "../packaging/selecktus.ico",
+      "signAndEditExecutable": true
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createStartMenuShortcut": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Selecktus",
+      "uninstallDisplayName": "Selecktus ${version}",
+      "artifactName": "Selecktus-Setup-${version}-x64.${ext}",
+      "installerIcon": "../packaging/selecktus.ico",
+      "uninstallerIcon": "../packaging/selecktus.ico",
+      "installerLanguages": [
+        "pt_BR"
+      ],
+      "language": "1046",
+      "deleteAppDataOnUninstall": false,
+      "include": "../packaging/instalador.nsh",
+      "runAfterFinish": true
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  }
+}

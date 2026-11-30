@@ -25,6 +25,23 @@ def escolher_pasta(inicial: str, saida: str) -> None:
         f.write(p or "")
 
 
+def vigiar_pai(pid: int, app, httpd) -> None:
+    """Encerra o serviço (e os agentes em execução) se o app desktop que o iniciou fechar ou travar."""
+    def esperar():
+        if os.name == "nt":
+            import ctypes
+            SYNCHRONIZE = 0x00100000
+            h = ctypes.windll.kernel32.OpenProcess(SYNCHRONIZE, False, pid)
+            if h:
+                ctypes.windll.kernel32.WaitForSingleObject(h, 0xFFFFFFFF)
+                ctypes.windll.kernel32.CloseHandle(h)
+        try:
+            app.orch.stop()
+        finally:
+            os._exit(0)
+    threading.Thread(target=esperar, daemon=True).start()
+
+
 def find_edge():
     for p in (os.path.join(os.environ.get("ProgramFiles(x86)", ""), "Microsoft", "Edge", "Application", "msedge.exe"),
               os.path.join(os.environ.get("ProgramFiles", ""), "Microsoft", "Edge", "Application", "msedge.exe"),
@@ -35,7 +52,8 @@ def find_edge():
 
 
 def main():
-    if sys.stdout is None:  # pythonw (sem console)
+    sem_console = sys.stdout is None
+    if sem_console:  # pythonw / .exe sem console
         sys.stdout = open(os.devnull, "w")
     if sys.stderr is None:
         sys.stderr = open(os.path.join(data_dir(), "erros.log"), "a", encoding="utf-8")
@@ -46,16 +64,20 @@ def main():
     ap.add_argument("--porta", type=int, default=0)
     ap.add_argument("--versao", action="version", version=f"Selecktus {__version__}")
     ap.add_argument("--sem-janela", action="store_true", help="só o servidor; imprime a URL")
+    ap.add_argument("--pai", type=int, default=0, help="PID do app desktop: o serviço encerra quando ele fechar")
     args = ap.parse_args()
     app, httpd = serve(args.porta)
     url = f"http://127.0.0.1:{httpd.server_port}/?t={app.token}"
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     print(f"Selecktus rodando em http://127.0.0.1:{httpd.server_port}/ (token na janela aberta)", flush=True)
+    if args.pai:
+        vigiar_pai(args.pai, app, httpd)
     if args.sem_janela:
         print(url, flush=True)
-        # o .exe sem console não tem stdout: deixa a URL local (válida só nesta execução) para diagnóstico
-        with open(os.path.join(data_dir(), "url-sem-janela.txt"), "w", encoding="utf-8") as f:
-            f.write(url)
+        if sem_console and not args.pai:
+            # .exe sem console (sem stdout real): deixa a URL local desta execução para diagnóstico
+            with open(os.path.join(data_dir(), "url-sem-janela.txt"), "w", encoding="utf-8") as f:
+                f.write(url)
         try:
             threading.Event().wait()
         except KeyboardInterrupt:

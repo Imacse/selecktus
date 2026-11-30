@@ -7,9 +7,10 @@ animada.
 ## Baixar e instalar (sem código-fonte)
 
 1. Baixe `Selecktus-Setup-<versão>-x64.exe` na página de Releases e execute. Não precisa de administrador: instala em
-   `%LOCALAPPDATA%\Programs\Selecktus` e cria um atalho no Menu Iniciar. Para remover, vá em Configurações > Aplicativos.
+   `%LOCALAPPDATA%\Programs\Selecktus` e cria atalhos no Menu Iniciar e na Área de Trabalho. Para remover, vá em Configurações > Aplicativos.
+   Desde a 0.3.0, o app tem janela própria (Electron, com Chromium embutido) e não depende do Edge nem do WebView2.
    O instalador não é assinado. Se o SmartScreen avisar, clique em "Mais informações" e depois em "Executar assim mesmo".
-2. O pacote traz o próprio Python, então não é preciso instalar nada além dos agentes. Na primeira abertura, o app
+2. O pacote traz os próprios runtimes (Chromium e Python), então não é preciso instalar nada além dos agentes. Na primeira abertura, o app
    detecta Claude Code e Codex separadamente e mostra como instalar ou fazer login pelo fluxo oficial de cada um.
    Cada pessoa usa as próprias contas.
 
@@ -117,17 +118,31 @@ A gaveta de status mostra, para cada ferramenta, se o aplicativo está disponív
 Quando uma ferramenta está indisponível, a limitação é registrada na etapa e aparece nas pendências da entrega. O grafo
 mostra um selo **Studio**/**Blender** no nó enquanto o agente usa a ferramenta.
 
+## Arquitetura desktop
+
+`desktop/` contém o app Electron:
+- `main.js` abre a janela (com `contextIsolation` e `sandbox`), inicia o serviço local
+  `resources/servidor/selecktus-servidor.exe --sem-janela --pai <pid>`, lê a URL com token pelo stdout e o encerra
+  (`taskkill /T`) ao fechar.
+- O serviço também se encerra sozinho se o processo do app morrer (`--pai`).
+- `preload.js` expõe só o seletor de pasta nativo.
+- Links externos abrem no navegador padrão.
+
+Para desenvolver: `cd desktop; npm install; npm start` (usa `py -m selecktus`). O modo antigo,
+`py -m selecktus` com janela do Edge, continua disponível para depuração.
+
 ## Gerar o instalador
 
 ```powershell
 py -m pip install --user pyinstaller
-winget install JRSoftware.InnoSetup
+winget install OpenJS.NodeJS.LTS
 powershell -ExecutionPolicy Bypass -File packaginguild.ps1
 ```
 
-O script roda os testes e gera o ícone (`packaging/gerar_icone.py`, que usa o Edge headless). Em seguida, empacota o
-app com o Python embutido (PyInstaller, pasta `build/dist/Selecktus`) e compila o instalador com o Inno Setup em
-`release/Selecktus-Setup-<versão>-x64.exe`, junto com o `SHA256SUMS.txt`. O pacote leva só `selecktus/` e `web/`:
+O script roda os testes e confere se a versão é a mesma em `selecktus/__init__.py` e em `desktop/package.json`. Em
+seguida, empacota o serviço com o Python embutido (PyInstaller, `build/dist/selecktus-servidor`) e gera o app Electron
+e o instalador NSIS (electron-builder) em `release/Selecktus-Setup-<versão>-x64.exe`, junto com o `SHA256SUMS.txt`.
+`packaging/instalador.nsh` remove a instalação 0.2.x, feita com Inno Setup, antes de instalar. O pacote leva só `selecktus/` e `web/`:
 nenhum dado do usuário, sessão, credencial ou configuração de MCP. Os dados de cada pessoa ficam no `%APPDATA%\Selecktus`
 dela. A versão fica em `selecktus/__init__.py`.
 
@@ -137,6 +152,8 @@ dela. A versão fica em `selecktus/__init__.py`.
 selecktus/  clis.py (detecção, login, MCP) · agents.py (processos e parsers) · orchestrator.py (fluxo, grafo,
             aprovações, retomada) · prompts.py · projectstate.py (fotos/diff) · store.py · server.py · __main__.py
 web/        index.html · app.css · app.js (chat, detalhes) · nuvem.js (nuvem neural em canvas + nós em SVG)
-packaging/  build.ps1 · Selecktus.iss (Inno Setup) · launcher.py · gerar_icone.py · selecktus.ico · LEIA-ME.txt
+desktop/    main.js · preload.js · carregando.html · package.json (Electron + electron-builder)
+packaging/  build.ps1 · instalador.nsh · launcher.py · gerar_icone.py · selecktus.ico · LEIA-ME.txt
+docs/       página de download (GitHub Pages)
 tests/      test_fluxos.py (fluxos com CLIs simulados) · test_agentes.py (parsers com saídas reais) · fakes/fake_agent.py
 ```

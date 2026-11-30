@@ -292,7 +292,14 @@ $("#form").addEventListener("submit", async (e) => {
 $("#texto").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.ctrlKey) $("#form").requestSubmit(); });
 $("#btn-parar").addEventListener("click", () => api("/api/parar"));
 $("#btn-retomar").addEventListener("click", () => api("/api/retomar", { tarefa: S.tarefa && S.tarefa.id }));
-$("#btn-pasta").addEventListener("click", () => api("/api/escolher-pasta").then((c) => { S.config = c; renderTopo(); }));
+$("#btn-pasta").addEventListener("click", async () => {
+  if (window.selecktusDesktop) { // app desktop: seletor nativo do Windows
+    const p = await window.selecktusDesktop.escolherPasta(S.config.pasta);
+    if (p) { S.config = await api("/api/pasta", { pasta: p }); renderTopo(); }
+    return;
+  }
+  api("/api/escolher-pasta").then((c) => { S.config = c; renderTopo(); });
+});
 $("#pasta").addEventListener("change", (e) => api("/api/pasta", { pasta: e.target.value }).then((c) => { S.config = c; renderTopo(); }).catch(() => renderTopo()));
 document.querySelectorAll(".modos button").forEach((b) => b.addEventListener("click", () => api("/api/config", { modo: b.dataset.modo }).then((c) => { S.config = c; renderTopo(); })));
 $("#btn-inverter").addEventListener("click", () => api("/api/config", { implementador: S.config.implementador === "codex" ? "claude" : "codex" }).then((c) => { S.config = c; renderTopo(); }));

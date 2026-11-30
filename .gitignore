@@ -10,3 +10,6 @@ __pycache__/
 !web/*.png
 *.luau
 animated_pets.py
+
+# Electron
+desktop/node_modules/

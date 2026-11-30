@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Selecktus — Claude Code e Codex no mesmo chat</title>
+<meta name="description" content="App para Windows que coloca o Claude Code e o OpenAI Codex trabalhando juntos no mesmo chat, com uma nuvem neural que mostra o trabalho passando entre eles.">
+<meta property="og:title" content="Selecktus — Claude Code e Codex no mesmo chat">
+<meta property="og:description" content="Uma IA planeja e revisa, a outra implementa e testa. Baixe para Windows.">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#070a12">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+  :root{--bg:#070a12;--txt:#dbe3f4;--fraco:#8592b0;--claude:#ff9a5a;--codex:#3ee0b0;--azul:#2b6cff;--linha:#222c45}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--txt);font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;line-height:1.55}
+  a{color:#8fb5ff}
+  #ceu{position:fixed;inset:0;width:100%;height:100%;z-index:0}
+  main{position:relative;z-index:1;max-width:880px;margin:0 auto;padding:56px 22px 40px}
+  header{display:flex;align-items:center;gap:12px;font-weight:700;font-size:20px}
+  header img{width:40px;height:40px}
+  h1{font-size:clamp(30px,5vw,48px);line-height:1.12;margin:40px 0 14px}
+  h1 .c{color:var(--claude)} h1 .x{color:var(--codex)}
+  .sub{font-size:18px;color:var(--fraco);max-width:640px}
+  .cta{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px;margin:32px 0 10px}
+  .baixar{display:inline-flex;align-items:center;gap:10px;background:linear-gradient(180deg,#3a7bff,#2457d6);color:#fff;text-decoration:none;
+          font-weight:700;font-size:18px;padding:15px 26px;border-radius:12px;box-shadow:0 8px 30px #2b6cff55}
+  .baixar:hover{filter:brightness(1.1)} .baixar:focus-visible{outline:3px solid #fff;outline-offset:3px}
+  .baixar svg{width:22px;height:22px}
+  .meta{color:var(--fraco);font-size:14px}
+  .meta code{color:var(--txt)}
+  section{margin-top:44px}
+  h2{font-size:15px;text-transform:uppercase;letter-spacing:1.2px;color:var(--fraco);margin:0 0 14px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+  .card{background:#0d1220cc;border:1px solid var(--linha);border-radius:14px;padding:16px 18px;backdrop-filter:blur(4px)}
+  .card b{display:block;margin-bottom:4px}
+  ol{padding-left:20px;margin:0} ol li{margin:8px 0}
+  code{font-family:"Cascadia Code",Consolas,monospace;font-size:13px;background:#0d1220;border:1px solid var(--linha);border-radius:6px;padding:1px 6px}
+  .aviso{border-left:3px solid #ffc145;padding:8px 14px;background:#1f1a0d99;border-radius:6px;font-size:14px}
+  footer{margin-top:50px;color:var(--fraco);font-size:13px}
+  @media (prefers-reduced-motion: reduce){#ceu{display:none}}
+</style>
+</head>
+<body>
+<canvas id="ceu" aria-hidden="true"></canvas>
+<main>
+  <header><img src="icon.svg" alt="">Selecktus</header>
+
+  <h1>Use o <span class="c">Claude Code</span> e o <span class="x">Codex</span><br>no mesmo chat.</h1>
+  <p class="sub">Uma IA planeja e revisa, a outra implementa e testa. Você acompanha o trabalho passando de uma para a outra numa nuvem neural animada e aprova o que importa.</p>
+
+  <div class="cta">
+    <a class="baixar" id="baixar" href="https://github.com/Imacse/selecktus/releases/download/v0.3.0/Selecktus-Setup-0.3.0-x64.exe">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg>
+      Baixar para Windows
+    </a>
+    <div class="meta">Versão <b id="versao">0.3.0</b> · Windows 10/11 (64 bits) · <span id="tamanho">~125 MB</span><br>
+      <a id="notas" href="https://github.com/Imacse/selecktus/releases/latest">Notas da versão e SHA-256</a></div>
+  </div>
+
+  <section>
+    <h2>Instalar em 1 minuto</h2>
+    <ol>
+      <li>Abra o arquivo <code id="arquivo">Selecktus-Setup-0.3.0-x64.exe</code> que você baixou.</li>
+      <li>O instalador ainda não é assinado digitalmente. Se o Windows SmartScreen avisar, clique em <b>Mais informações</b> e depois em <b>Executar assim mesmo</b>.</li>
+      <li>Siga o assistente. Não precisa de administrador; o app instala só para o seu usuário.</li>
+      <li>Abra pelo <b>Menu Iniciar → Selecktus</b>. O app tem janela própria e não precisa de navegador nem de terminal.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Primeiro uso</h2>
+    <p>O Selecktus usa as <b>suas</b> contas. Na primeira abertura, ele mostra separadamente se cada agente está instalado e com login, e explica como resolver pelo caminho oficial:</p>
+    <div class="cards">
+      <div class="card"><b style="color:var(--claude)">Claude Code</b>Instalar no PowerShell: <code>irm https://claude.ai/install.ps1 | iex</code><br>Login: <code>claude auth login</code></div>
+      <div class="card"><b style="color:var(--codex)">OpenAI Codex</b>Instalar: <code>npm install -g @openai/codex</code> (ou o app Codex)<br>Login: <code>codex login</code></div>
+    </div>
+    <p class="meta">Com um só agente, você usa os modos "Só Claude" ou "Só Codex". O modo "Trabalhar juntos" usa os dois.</p>
+  </section>
+
+  <section>
+    <h2>O que ele faz</h2>
+    <div class="cards">
+      <div class="card"><b>Planejar → Implementar → Testar → Revisar → Corrigir</b>O app passa o contexto certo entre as IAs e roda no máximo uma rodada automática de correção.</div>
+      <div class="card"><b>Nuvem neural ao vivo</b>Clique em qualquer etapa para ver quem fez, o que recebeu, os arquivos alterados e os testes.</div>
+      <div class="card"><b>Você no controle</b>As aprovações aparecem no chat. Você pode Parar e Retomar a qualquer momento, e o app não publica jogos nem sobrescreve cenas sem perguntar.</div>
+      <div class="card"><b>Roblox Studio e Blender</b>Se você já usa os servidores MCP dessas ferramentas, os agentes conseguem usá-las durante as etapas.</div>
+    </div>
+  </section>
+
+  <section>
+    <p class="aviso">O Selecktus roda no seu PC e conversa só com os CLIs oficiais da Anthropic e da OpenAI, usando a sua conta. O app não coleta nenhum dado.</p>
+  </section>
+
+  <footer>Selecktus · <a href="https://github.com/Imacse/selecktus">código-fonte</a> · <a href="https://github.com/Imacse/selecktus/releases">todas as versões</a></footer>
+</main>
+
+<script>
+// Aponta o botão para o instalador da release mais recente (cai no link fixo acima se a API não responder).
+(async () => {
+  try {
+    const r = await fetch("https://api.github.com/repos/Imacse/selecktus/releases/latest", { headers: { Accept: "application/vnd.github+json" } });
+    if (!r.ok) return;
+    const rel = await r.json();
+    const a = (rel.assets || []).find((x) => /^Selecktus-Setup-.*-x64\.exe$/.test(x.name));
+    if (!a) return;
+    document.getElementById("baixar").href = a.browser_download_url;
+    document.getElementById("versao").textContent = (rel.tag_name || "").replace(/^v/, "");
+    document.getElementById("arquivo").textContent = a.name;
+    document.getElementById("tamanho").textContent = "~" + Math.round(a.size / 1048576) + " MB";
+    document.getElementById("notas").href = rel.html_url;
+  } catch {}
+})();
+
+// Fundo: nuvem de neurônios discreta.
+(() => {
+  const c = document.getElementById("ceu"), ctx = c.getContext("2d");
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  let W, H, pts = [];
+  function tam() {
+    W = c.width = innerWidth; H = c.height = innerHeight;
+    let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    pts = Array.from({ length: Math.min(110, Math.round(W * H / 14000)) }, () => ({ x: r() * W, y: r() * H, z: r(), f: r() * 6.28 }));
+  }
+  addEventListener("resize", tam); tam();
+  (function q(t) {
+    t /= 1000; ctx.clearRect(0, 0, W, H);
+    const g = ctx.createRadialGradient(W * .7, H * .3, 0, W * .7, H * .3, Math.max(W, H) * .6);
+    g.addColorStop(0, "rgba(60,40,140,.35)"); g.addColorStop(1, "rgba(7,10,18,0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
+      const a = pts[i], b = pts[j], d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (d < 120) { ctx.strokeStyle = `rgba(120,140,240,${(1 - d / 120) * .15})`; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+    }
+    for (const p of pts) { ctx.fillStyle = `rgba(160,178,255,${.2 + p.z * .5 * (.5 + .5 * Math.sin(t * 1.2 + p.f))})`; ctx.beginPath(); ctx.arc(p.x, p.y, .8 + p.z * 1.4, 0, 6.283); ctx.fill(); }
+    requestAnimationFrame(q);
+  })(0);
+})();
+</script>
+</body>
+</html>
