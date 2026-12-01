@@ -64,8 +64,6 @@
   .veredito.aprovado{background:#0f2b1d;color:var(--ok)} .veredito.mudancas{background:#2e2610;color:var(--bloq)}
   .parecer{white-space:pre-wrap;font-size:13.5px;color:#c3cde4;max-height:300px;overflow:auto;margin:10px 0 0}
   .nota{font-size:13.5px;color:var(--fraco);border-left:3px solid #5b4a9e;padding:6px 12px;margin:18px 0 0;background:#110f24;border-radius:6px}
-  .video{position:relative;border:1px solid var(--linha);border-radius:14px;overflow:hidden;background:#000;max-width:960px}
-  .video video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#000}
   .recursos{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
   .recurso img{width:100%;height:auto;display:block;border-radius:10px;border:1px solid var(--linha);margin-bottom:12px}
   .recurso h3{margin:0 0 6px;font-size:17px}
@@ -90,7 +88,7 @@
 <div class="wrap">
   <header class="topo">
     <a class="marca" href="#"><img src="icon.svg" alt="">Selecktus</a>
-    <nav aria-label="Seções"><a href="#tarefa-real">Tarefa real</a><a href="#demonstracao">Demonstração</a><a href="#recursos">Recursos</a><a href="#baixar">Baixar</a><a href="https://github.com/Imacse/selecktus">GitHub</a></nav>
+    <nav aria-label="Seções"><a href="#tarefa-real">Tarefa real</a><a href="#recursos">Recursos</a><a href="#baixar">Baixar</a><a href="https://github.com/Imacse/selecktus">GitHub</a></nav>
   </header>
 
   <main>
@@ -102,7 +100,7 @@
           <a class="btn prim" id="baixar-topo" href="{{URL_EXE}}">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg>
             Baixar para Windows</a>
-          <a class="btn sec" href="#demonstracao">▶ Ver demonstração</a>
+          <a class="btn sec" href="#tarefa-real">▶ Ver demonstração</a>
         </div>
         <div class="meta"><span class="selo estavel">estável</span> <b id="versao-topo">{{ESTAVEL}}</b> · Windows 10/11 x64 · requer Claude Code e/ou Codex CLI · <a href="#baixar">beta {{BETA}}</a></div>
       </div>
@@ -136,17 +134,6 @@
         </div>
       </div>
       <p class="nota"><b>Os papéis podem ser invertidos.</b> Por padrão o Claude planeja e revisa e o Codex implementa e testa. Um clique em “⇄ Inverter” troca os papéis. O revisor nunca escreve no projeto: enquanto ele revisa, a escrita fica travada, e uma correção só começa depois do parecer. Se a revisão apontar problema concreto, o implementador corrige e os testes rodam de novo, no máximo uma rodada automática por padrão.</p>
-    </section>
-
-    <section id="demonstracao" aria-labelledby="t-demo">
-      <h2 id="t-demo">Demonstração</h2>
-      <p class="sub">Visão geral do Selecktus em 1min45s. O vídeo só carrega quando você clica em reproduzir.</p>
-      <div class="video">
-        <video controls preload="none" poster="media/capa-demo.jpg" width="1920" height="1080" playsinline>
-          <source src="media/selecktus-demo.mp4" type="video/mp4">
-          Seu navegador não reproduz vídeo MP4. <a href="media/selecktus-demo.mp4">Baixe o vídeo</a>.
-        </video>
-      </div>
     </section>
 
     <section id="recursos" aria-labelledby="t-rec">
