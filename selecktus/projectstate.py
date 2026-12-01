@@ -100,6 +100,37 @@ def git_diff(path: str, max_chars: int = 60000) -> str:
     return out
 
 
+def diff_arquivos(path: str, mudancas: list[dict], max_chars: int = 40000) -> str:
+    """Diff (em relação ao último commit) só dos arquivos alterados; arquivos novos aparecem inteiros.
+    Fora de um repositório Git devolve vazio (a interface mostra apenas a lista de arquivos)."""
+    if not mudancas or not is_git(path):
+        return ""
+    rastreados = [c["caminho"] for c in mudancas if c["tipo"] != "criado"]
+    partes = []
+    if rastreados:
+        rc, out, _ = run_quick(["git", "diff", "--no-color", "HEAD", "--", *rastreados], cwd=path, timeout=30)
+        if rc == 0 and out.strip():
+            partes.append(out.rstrip())
+    for c in mudancas:
+        if c["tipo"] != "criado":
+            continue
+        full = os.path.join(path, c["caminho"])
+        try:
+            if os.path.getsize(full) > 200_000:
+                partes.append(f"--- /dev/null\n+++ b/{c['caminho']}\n(arquivo novo grande, omitido)")
+                continue
+            with open(full, encoding="utf-8", errors="replace") as f:
+                linhas = f.read().splitlines()
+        except OSError:
+            continue
+        corpo = "\n".join("+" + linha for linha in linhas[:400])
+        partes.append(f"--- /dev/null\n+++ b/{c['caminho']}\n@@ -0,0 +1,{len(linhas)} @@\n{corpo}")
+    out = "\n".join(partes)
+    if len(out) > max_chars:
+        out = out[:max_chars] + f"\n… diff truncado ({len(out)} caracteres)"
+    return out
+
+
 def scene_files_touched(changes: list[dict]) -> list[str]:
     """Arquivos de cena existentes que foram sobrescritos/removidos."""
     exts = (".blend", ".rbxl", ".rbxlx", ".rbxm", ".rbxmx")

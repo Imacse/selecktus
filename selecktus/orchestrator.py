@@ -23,6 +23,15 @@ TITULO = {"pedido": "Pedido", "planejar": "Planejar", "implementar": "Implementa
           "revisar": "Revisar", "corrigir": "Corrigir", "entregar": "Entregar"}
 SCENE_EXTS = (".blend", ".rbxl", ".rbxlx")
 SANDBOX_RE = re.compile(r"sandbox|access is denied|acesso negado|permission denied|operation not permitted|EPERM|EACCES", re.I)
+
+
+def bloqueio_de_sandbox(saida: str) -> bool:
+    """Negação de acesso que provavelmente impediu o comando. Avisos (ex.: o Git sem acesso ao
+    ~/.config/git/ignore fora do projeto) não contam: o comando seguiu normalmente."""
+    for linha in (saida or "").splitlines():
+        if SANDBOX_RE.search(linha) and not linha.strip().lower().startswith(("warning:", "aviso:", "hint:")):
+            return True
+    return False
 TOOL_WORDS = {"roblox": re.compile(r"roblox|studio|luau|\bplace\b|respawn|humanoid", re.I),
               "blender": re.compile(r"blender|\.blend|modelo 3d|modele|modelar|mesh", re.I)}
 
@@ -174,8 +183,13 @@ class Orchestrator:
         if not t:
             return None
         light = dict(t)
-        light["nodes"] = [{k: v for k, v in n.items() if k != "eventos"} | {"n_eventos": len(n.get("eventos", []))} for n in t["nodes"]]
+        light["nodes"] = [self._no_leve(n) for n in t["nodes"]]
         return light
+
+    @staticmethod
+    def _no_leve(n: dict) -> dict:
+        # eventos e diff completos só vão ao abrir a etapa (/api/nodo), não a cada atualização
+        return {k: v for k, v in n.items() if k not in ("eventos", "diff")} | {"n_eventos": len(n.get("eventos", [])), "tem_diff": bool(n.get("diff"))}
 
     def node_detail(self, node_id: str) -> dict | None:
         t = self.task
@@ -442,6 +456,7 @@ class Orchestrator:
         if write:
             before = self.store.load_snapshot(node["snapshot_antes"]) or {}
             node["arquivos"] = ps.changed(before, ps.snapshot(t["pasta"]))
+            node["diff"] = ps.diff_arquivos(t["pasta"], node["arquivos"]) if t.get("git") else ""
         st = result.structured or {}
         if isinstance(st.get("testes"), dict):
             node["testes"] = st["testes"]
@@ -493,7 +508,7 @@ class Orchestrator:
                         [("aprovar", "Aprovar e continuar"), ("negar", "Negar")], ferramentas=specs)
         if agent == "codex" and node.get("escrita") and not node.get("acesso_total"):
             blocked = [e for e in node.get("eventos", []) if e.get("t") == "tool_end" and e.get("ok") is False
-                       and e.get("name") == "comando" and SANDBOX_RE.search(e.get("output") or "")]
+                       and e.get("name") == "comando" and bloqueio_de_sandbox(e.get("output") or "")]
             if blocked and not node.get("sandbox_perguntado"):
                 node["sandbox_perguntado"] = True
                 node.update(estado="bloqueado", motivo="possível bloqueio do sandbox")
@@ -566,6 +581,7 @@ class Orchestrator:
                     if isinstance(p, dict) and n is self._last_of(t, "revisar") and (n.get("estruturado") or {}).get("veredito") == "mudancas":
                         pend.append(f"[Revisão] {p.get('gravidade', '')}: {p.get('descricao', '')}")
         resumo = {"mudancas": changes, "testes": testes, "pendencias": pend,
+                  "diff": ps.diff_arquivos(t["pasta"], changes) if t.get("git") else "",
                   "diffstat": self._diffstat(t), "veredito": ((self._last_of(t, "revisar") or {}).get("estruturado") or {}).get("veredito")}
         t["resumo_final"] = resumo
         node.update(estado="concluido", saida=self._summary_text(t, resumo), arquivos=changes, testes=testes, fim=now(),
@@ -786,7 +802,7 @@ class Orchestrator:
         self._save()
 
     def _node_changed(self, t, node, save=True):
-        self.emit("nodo", {"tarefa": t["id"], "nodo": {k: v for k, v in node.items() if k != "eventos"} | {"n_eventos": len(node.get("eventos", []))}})
+        self.emit("nodo", {"tarefa": t["id"], "nodo": self._no_leve(node)})
         if save:
             self._save(force=True)
 

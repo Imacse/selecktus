@@ -214,3 +214,20 @@ a{color:#8fb5ff} a:hover{color:#c3d6ff}
 .msg.msg-voz{border-left:3px solid #8a5cff}
 .msg .opcoes{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 @media (prefers-reduced-motion: reduce){.voz[data-estado=ouvindo] .voz-mic{animation:none}}
+
+/* aba Execução: escrita, arquivos, diff, testes e parecer */
+.exec-escrita{font-size:13px;padding:7px 10px;border-radius:8px;margin:0 0 12px;border:1px solid var(--linha);background:var(--bg2)}
+.exec-escrita.escrita{border-color:#2f7d55;background:#0f2219}
+.exec-escrita.leitura{border-color:#5b4a9e;background:#17142e}
+.exec-arquivos{list-style:none;padding-left:0!important}
+.exec-arquivos li{margin:3px 0}
+.tag-mud{display:inline-block;font-size:11px;padding:0 7px;border-radius:6px;background:var(--bg3);color:var(--fraco);min-width:76px;text-align:center}
+.tag-mud.criado{background:#0f2b1d;color:var(--ok)} .tag-mud.modificado{background:#10233a;color:#8fc8ff} .tag-mud.removido{background:#33141a;color:var(--erro)}
+pre.diff{background:#060912;border:1px solid var(--linha);border-radius:8px;padding:8px 10px;max-height:360px;overflow:auto;font-size:12px;line-height:1.45;margin:4px 0 0;white-space:pre}
+pre.diff .d-add{color:#7ee2a8;background:rgba(61,220,132,.08)} pre.diff .d-del{color:#ff8f99;background:rgba(255,93,108,.08)}
+pre.diff .d-hunk{color:#8fb5ff} pre.diff .d-arq{color:#e6d28a;font-weight:600} pre.diff .d-meta{color:var(--fraco2)}
+.exec-testes{margin:6px 0 10px;font-size:13px}
+.t-ok{color:#7ee2a8} .t-falha{color:#ff8f99} .t-nao{color:var(--fraco)}
+.veredito{font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px}
+.veredito.aprovado{background:#0f2b1d;color:var(--ok)} .veredito.mudancas{background:#2e2610;color:var(--bloq)}
+pre.exec-parecer{white-space:pre-wrap;background:var(--bg);border:1px solid var(--linha);border-radius:8px;padding:8px;max-height:260px;overflow:auto;font-size:12px}

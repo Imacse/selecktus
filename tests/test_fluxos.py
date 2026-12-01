@@ -110,6 +110,11 @@ class TestJuntos(Base):
         self.assertIn("Diff do Git", rev_ctx)
         final = t["resumo_final"]
         self.assertEqual(final["veredito"], "aprovado")
+        # diff real dos arquivos alterados: na etapa e no resumo final (fora das atualizações leves)
+        self.assertIn("+    return a + b", self.node("implementar")["diff"])
+        self.assertIn("-    return a - b", final["diff"])
+        self.assertNotIn("diff", o.public_task()["nodes"][2])
+        self.assertTrue(o.public_task()["nodes"][2]["tem_diff"])
         self.assertIn("calc.py", [c["caminho"] for c in final["mudancas"]])
         kinds = {k for k, _ in self.events}
         self.assertTrue({"pulso", "nodo", "evento", "mensagem"} <= kinds)

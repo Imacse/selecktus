@@ -126,6 +126,30 @@ async function criarJanela() {
         app.quit();
       }, 5000);
     }
+    if (process.env.SELECKTUS_CAPTURAS) { // modo de capturas (documentação): roteiro JSON [{nome, js, espera}] -> PNGs reais da janela
+      setTimeout(async () => {
+        const espera = (ms) => new Promise((x) => setTimeout(x, ms));
+        try {
+          const cfg = JSON.parse(fs.readFileSync(process.env.SELECKTUS_CAPTURAS, "utf8"));
+          if (cfg.largura) janela.setContentSize(cfg.largura, cfg.altura);
+          if (cfg.zoom) janela.webContents.setZoomFactor(cfg.zoom);
+          await espera(1500);
+          for (const p of cfg.passos) {
+            if (p.js) await janela.webContents.executeJavaScript(p.js);
+            await espera(p.espera || 800);
+            if (!p.nome) continue;
+            let rect;
+            if (p.seletor) { // recorta um elemento (coordenadas em pixels da janela, já com o zoom)
+              const r = await janela.webContents.executeJavaScript(`(() => { const e = document.querySelector(${JSON.stringify(p.seletor)}); const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, width: b.width, height: b.height }; })()`);
+              const z = janela.webContents.getZoomFactor();
+              rect = { x: Math.round(r.x * z), y: Math.round(r.y * z), width: Math.round(r.width * z), height: Math.round(r.height * z) };
+            }
+            fs.writeFileSync(path.join(cfg.saida, p.nome + ".png"), (await janela.webContents.capturePage(rect)).toPNG());
+          }
+        } catch (e) { fs.writeFileSync(path.join(path.dirname(process.env.SELECKTUS_CAPTURAS), "erro-capturas.txt"), String(e)); }
+        app.quit();
+      }, 4000);
+    }
   } catch (e) {
     dialog.showErrorBox("Selecktus", "Não foi possível iniciar o Selecktus: " + e.message + "\n\nLog: " + logPath());
     app.quit();

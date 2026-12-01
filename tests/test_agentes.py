@@ -145,3 +145,33 @@ class TestArvore(unittest.TestCase):
             self.assertEqual((comp["caminho"], comp["filhos"][0]["caminho"]), ("src/components", "src/components/app.py"))
         finally:
             shutil.rmtree(raiz, ignore_errors=True)
+
+
+class TestSandbox(unittest.TestCase):
+    def test_aviso_do_git_nao_e_bloqueio(self):
+        from selecktus.orchestrator import bloqueio_de_sandbox
+        saida = "def soma(a, b):\nwarning: unable to access 'C:/Users/x/.config/git/ignore': Permission denied\n M calc.py"
+        self.assertFalse(bloqueio_de_sandbox(saida))
+        self.assertTrue(bloqueio_de_sandbox("npm ERR! Error: EPERM: operation not permitted, open 'C:/x'"))
+        self.assertTrue(bloqueio_de_sandbox("Acesso negado."))
+
+
+class TestPastaSegura(unittest.TestCase):
+    def test_pasta_vazia_ou_relativa_e_recusada(self):
+        import tempfile
+        os.environ["SELECKTUS_DATA"] = tempfile.mkdtemp(prefix="selecktus-pasta-")
+        try:
+            from selecktus.clis import StatusCache
+            from selecktus.server import App
+            original = StatusCache.refresh
+            StatusCache.refresh = lambda self, include_mcp=True: None  # sem verificar CLIs em segundo plano
+            try:
+                app = App()
+            finally:
+                StatusCache.refresh = original
+            for ruim in ("", "   ", "relativa", "."):
+                with self.assertRaises(ValueError):
+                    app.handle("/api/pasta", {"pasta": ruim})
+            self.assertEqual(app.store.state["config"]["pasta"], "")
+        finally:
+            os.environ.pop("SELECKTUS_DATA", None)

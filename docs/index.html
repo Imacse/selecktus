@@ -3,137 +3,223 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Selecktus — Claude Code e Codex no mesmo chat</title>
-<meta name="description" content="App para Windows que coloca o Claude Code e o OpenAI Codex trabalhando juntos no mesmo chat, com uma nuvem neural que mostra o trabalho passando entre eles.">
-<meta property="og:title" content="Selecktus — Claude Code e Codex no mesmo chat">
-<meta property="og:description" content="Uma IA planeja e revisa, a outra implementa e testa. Baixe para Windows.">
+<title>Selecktus — Uma IA implementa. A outra revisa.</title>
+<meta name="description" content="App para Windows que coloca Claude Code e Codex no mesmo fluxo: um implementa, o outro revisa em somente leitura. Mostra quem fez cada etapa, o diff e os testes.">
+<meta property="og:title" content="Selecktus — Uma IA implementa. A outra revisa.">
+<meta property="og:description" content="Claude Code e Codex juntos no Windows, com revisão cruzada, diff e testes por etapa.">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#070a12">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
-  :root{--bg:#070a12;--txt:#dbe3f4;--fraco:#8592b0;--claude:#ff9a5a;--codex:#3ee0b0;--azul:#2b6cff;--linha:#222c45}
+  :root{--bg:#070a12;--bg2:#0d1220;--bg3:#141b2e;--txt:#dbe3f4;--fraco:#8d99b8;--linha:#222c45;--claude:#ff9a5a;--codex:#3ee0b0;--ok:#3ddc84;--erro:#ff5d6c;--bloq:#ffc145;--ciano:#5aebff}
   *{box-sizing:border-box}
-  html,body{margin:0;background:var(--bg);color:var(--txt);font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;line-height:1.55}
-  a{color:#8fb5ff}
-  #ceu{position:fixed;inset:0;width:100%;height:100%;z-index:0}
-  main{position:relative;z-index:1;max-width:880px;margin:0 auto;padding:56px 22px 40px}
-  header{display:flex;align-items:center;gap:12px;font-weight:700;font-size:20px}
-  header img{width:40px;height:40px}
-  h1{font-size:clamp(30px,5vw,48px);line-height:1.12;margin:40px 0 14px}
-  h1 .c{color:var(--claude)} h1 .x{color:var(--codex)}
-  .sub{font-size:18px;color:var(--fraco);max-width:640px}
-  .cta{display:flex;flex-wrap:wrap;align-items:center;gap:14px 20px;margin:32px 0 10px}
-  .baixar{display:inline-flex;align-items:center;gap:10px;background:linear-gradient(180deg,#3a7bff,#2457d6);color:#fff;text-decoration:none;
-          font-weight:700;font-size:18px;padding:15px 26px;border-radius:12px;box-shadow:0 8px 30px #2b6cff55}
-  .baixar:hover{filter:brightness(1.1)} .baixar:focus-visible{outline:3px solid #fff;outline-offset:3px}
-  .baixar svg{width:22px;height:22px}
-  .meta{color:var(--fraco);font-size:14px}
-  .meta code{color:var(--txt)}
-  section{margin-top:44px}
-  h2{font-size:15px;text-transform:uppercase;letter-spacing:1.2px;color:var(--fraco);margin:0 0 14px}
-  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
-  .card{background:#0d1220cc;border:1px solid var(--linha);border-radius:14px;padding:16px 18px;backdrop-filter:blur(4px)}
-  .card b{display:block;margin-bottom:4px}
-  ol{padding-left:20px;margin:0} ol li{margin:8px 0}
-  code{font-family:"Cascadia Code",Consolas,monospace;font-size:13px;background:#0d1220;border:1px solid var(--linha);border-radius:6px;padding:1px 6px}
-  .aviso{border-left:3px solid #ffc145;padding:8px 14px;background:#1f1a0d99;border-radius:6px;font-size:14px}
-  footer{margin-top:50px;color:var(--fraco);font-size:13px}
-  @media (prefers-reduced-motion: reduce){#ceu{display:none}}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+  body{margin:0;background:var(--bg);color:var(--txt);font-family:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;line-height:1.55}
+  a{color:#8fc8ff}
+  code,pre{font-family:"Cascadia Code",Consolas,ui-monospace,monospace}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 22px}
+  header.topo{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px 0}
+  .marca{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px;color:var(--txt);text-decoration:none}
+  .marca img{width:34px;height:34px}
+  nav{display:flex;gap:18px;font-size:14px;flex-wrap:wrap} nav a{color:var(--fraco);text-decoration:none} nav a:hover{color:var(--txt)}
+  .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:44px;align-items:center;padding:40px 0 56px}
+  h1{font-size:clamp(34px,5vw,56px);line-height:1.06;margin:0 0 18px;letter-spacing:-.5px}
+  h1 .a{color:var(--codex)} h1 .b{color:var(--claude)}
+  .lead{font-size:18px;color:#c3cde4;margin:0 0 26px;max-width:540px}
+  .acoes{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+  .btn{display:inline-flex;align-items:center;gap:9px;padding:13px 22px;border-radius:11px;font-weight:700;font-size:16px;text-decoration:none;border:1px solid transparent}
+  .btn.prim{background:linear-gradient(180deg,#3a7bff,#2457d6);color:#fff;box-shadow:0 8px 28px #2b6cff44}
+  .btn.sec{background:var(--bg3);border-color:var(--linha);color:var(--txt)}
+  .btn:hover{filter:brightness(1.1)} .btn:focus-visible{outline:3px solid #fff;outline-offset:3px}
+  .btn svg{width:20px;height:20px}
+  .meta{font-size:13.5px;color:var(--fraco);margin-top:12px}
+  .meta b{color:var(--txt)}
+  figure{margin:0}
+  .shot{border:1px solid var(--linha);border-radius:14px;overflow:hidden;background:var(--bg2);box-shadow:0 18px 60px #0009}
+  .shot img{display:block;width:100%;height:auto}
+  figcaption{font-size:12.5px;color:var(--fraco);margin-top:8px}
+  .selo{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:99px;vertical-align:1px}
+  .selo.beta{background:#2e2610;color:var(--bloq)} .selo.estavel{background:#0f2b1d;color:var(--ok)} .selo.real{background:#10233a;color:#8fc8ff}
+  section{padding:56px 0;border-top:1px solid #151c30}
+  h2{font-size:clamp(24px,3vw,34px);margin:0 0 10px;line-height:1.15}
+  .sub{color:var(--fraco);max-width:760px;margin:0 0 26px}
+  .fluxo{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:0 0 22px}
+  .passo{background:var(--bg2);border:1px solid var(--linha);border-radius:12px;padding:12px 14px}
+  .passo small{display:block;color:var(--fraco);font-size:12px;text-transform:uppercase;letter-spacing:.8px}
+  .passo b{font-size:15px}
+  .ag-claude{color:var(--claude)} .ag-codex{color:var(--codex)}
+  .grade2{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px;align-items:start}
+  .parecer p{margin:6px 0} .parecer ul{margin:4px 0;padding-left:18px} .parecer code{font-size:12px;background:#060912;border:1px solid var(--linha);border-radius:4px;padding:0 4px}
+  .parecer table{border-collapse:collapse;margin:6px 0;font-size:12.5px} .parecer td,.parecer th{border:1px solid var(--linha);padding:3px 8px;text-align:left}
+  .cartao{background:var(--bg2);border:1px solid var(--linha);border-radius:14px;padding:16px 18px;min-width:0}
+  .cartao h3{margin:0 0 10px;font-size:15px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .cartao h3>span{min-width:0;overflow-wrap:anywhere}
+  .pedido{font-size:15.5px;background:#10162b;border-left:3px solid #9fb3ff;padding:10px 14px;border-radius:8px;margin:0 0 18px}
+  pre.diff{margin:0;background:#060912;border:1px solid var(--linha);border-radius:10px;padding:12px 14px;overflow:auto;font-size:12.5px;line-height:1.5;max-height:420px}
+  .d-add{color:#7ee2a8;background:rgba(61,220,132,.08);display:block} .d-del{color:#ff8f99;background:rgba(255,93,108,.08);display:block}
+  .d-hunk{color:#8fb5ff;display:block} .d-arq{color:#e6d28a;font-weight:600;display:block} .d-ctx{display:block;color:#aeb9d4}
+  .testes div{font-size:14px;padding:2px 0} .t-ok{color:#7ee2a8} .t-falha{color:#ff8f99} .t-nao{color:var(--fraco)}
+  .veredito{display:inline-block;font-weight:700;font-size:13px;padding:2px 10px;border-radius:99px}
+  .veredito.aprovado{background:#0f2b1d;color:var(--ok)} .veredito.mudancas{background:#2e2610;color:var(--bloq)}
+  .parecer{white-space:pre-wrap;font-size:13.5px;color:#c3cde4;max-height:300px;overflow:auto;margin:10px 0 0}
+  .nota{font-size:13.5px;color:var(--fraco);border-left:3px solid #5b4a9e;padding:6px 12px;margin:18px 0 0;background:#110f24;border-radius:6px}
+  .video{position:relative;border:1px solid var(--linha);border-radius:14px;overflow:hidden;background:#000;max-width:960px}
+  .video video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#000}
+  .recursos{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+  .recurso img{width:100%;height:auto;display:block;border-radius:10px;border:1px solid var(--linha);margin-bottom:12px}
+  .recurso h3{margin:0 0 6px;font-size:17px}
+  .recurso p{margin:0;color:#c3cde4;font-size:14.5px}
+  .baixar-grade{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .baixar-grade .cartao{padding:20px 22px}
+  .baixar-grade ul{margin:10px 0 0;padding-left:18px;color:#c3cde4;font-size:14.5px}
+  .req{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:18px}
+  .req div{background:var(--bg2);border:1px solid var(--linha);border-radius:12px;padding:12px 14px;font-size:14px}
+  .req code{font-size:12.5px;background:#060912;padding:1px 6px;border-radius:5px;border:1px solid var(--linha)}
+  footer{border-top:1px solid #151c30;padding:28px 0 40px;color:var(--fraco);font-size:13px}
+  @media (max-width:900px){
+    .hero,.grade2,.baixar-grade{grid-template-columns:1fr}
+    .fluxo{grid-template-columns:1fr 1fr}
+    .recursos,.req{grid-template-columns:1fr}
+    nav{display:none}
+    .hero{padding-top:16px;gap:28px}
+  }
 </style>
 </head>
 <body>
-<canvas id="ceu" aria-hidden="true"></canvas>
-<main>
-  <header><img src="icon.svg" alt="">Selecktus</header>
+<div class="wrap">
+  <header class="topo">
+    <a class="marca" href="#"><img src="icon.svg" alt="">Selecktus</a>
+    <nav aria-label="Seções"><a href="#tarefa-real">Tarefa real</a><a href="#demonstracao">Demonstração</a><a href="#recursos">Recursos</a><a href="#baixar">Baixar</a><a href="https://github.com/Imacse/selecktus">GitHub</a></nav>
+  </header>
 
-  <h1>Use o <span class="c">Claude Code</span> e o <span class="x">Codex</span><br>no mesmo chat.</h1>
-  <p class="sub">Uma IA planeja e revisa, a outra implementa e testa. Você acompanha o trabalho passando de uma para a outra numa nuvem neural animada e aprova o que importa.</p>
-
-  <div class="cta">
-    <a class="baixar" id="baixar" href="https://github.com/Imacse/selecktus/releases/download/v0.3.0/Selecktus-Setup-0.3.0-x64.exe">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg>
-      Baixar para Windows
-    </a>
-    <div class="meta">Versão <b id="versao">0.3.0</b> · Windows 10/11 (64 bits) · <span id="tamanho">~125 MB</span><br>
-      <a id="notas" href="https://github.com/Imacse/selecktus/releases/latest">Notas da versão e SHA-256</a></div>
-  </div>
-
-  <section>
-    <h2>Instalar em 1 minuto</h2>
-    <ol>
-      <li>Abra o arquivo <code id="arquivo">Selecktus-Setup-0.3.0-x64.exe</code> que você baixou.</li>
-      <li>O instalador ainda não é assinado digitalmente. Se o Windows SmartScreen avisar, clique em <b>Mais informações</b> e depois em <b>Executar assim mesmo</b>.</li>
-      <li>Siga o assistente. Não precisa de administrador; o app instala só para o seu usuário.</li>
-      <li>Abra pelo <b>Menu Iniciar → Selecktus</b>. O app tem janela própria e não precisa de navegador nem de terminal.</li>
-    </ol>
-  </section>
-
-  <section>
-    <h2>Primeiro uso</h2>
-    <p>O Selecktus usa as <b>suas</b> contas. Na primeira abertura, ele mostra separadamente se cada agente está instalado e com login, e explica como resolver pelo caminho oficial:</p>
-    <div class="cards">
-      <div class="card"><b style="color:var(--claude)">Claude Code</b>Instalar no PowerShell: <code>irm https://claude.ai/install.ps1 | iex</code><br>Login: <code>claude auth login</code></div>
-      <div class="card"><b style="color:var(--codex)">OpenAI Codex</b>Instalar: <code>npm install -g @openai/codex</code> (ou o app Codex)<br>Login: <code>codex login</code></div>
+  <main>
+    <div class="hero">
+      <div>
+        <h1>Uma IA <span class="a">implementa</span>.<br>A outra <span class="b">revisa</span>.</h1>
+        <p class="lead">O Selecktus roda no Windows e coloca o Claude Code e o Codex para trabalhar juntos no seu projeto: um implementa, o outro revisa em somente leitura. Ele mostra quem fez cada etapa, quais arquivos mudaram e o que foi testado.</p>
+        <div class="acoes">
+          <a class="btn prim" id="baixar-topo" href="https://github.com/Imacse/selecktus/releases/download/v0.3.1/Selecktus-Setup-0.3.1-x64.exe">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-5-5m5 5l5-5M4 19h16"/></svg>
+            Baixar para Windows</a>
+          <a class="btn sec" href="#demonstracao">▶ Ver demonstração</a>
+        </div>
+        <div class="meta"><span class="selo estavel">estável</span> <b id="versao-topo">0.3.1</b> · Windows 10/11 x64 · requer Claude Code e/ou Codex CLI · <a href="#baixar">beta 0.4.0-beta.2</a></div>
+      </div>
+      <figure>
+        <div class="shot"><img src="media/execucao.png" width="688" height="889" alt="Aba Execução do Selecktus mostrando o pedido, quem está escrevendo no projeto, o plano do Claude e as etapas Planejar, Implementar, Testar e Revisar com o agente de cada uma."></div>
+        <figcaption>Captura real da aba <b>Execução</b> na tarefa abaixo · Selecktus <b>0.4.0-beta.2</b> <span class="selo beta">beta</span> (a aba Execução estreia nesta beta).</figcaption>
+      </figure>
     </div>
-    <p class="meta">Com um só agente, você usa os modos "Só Claude" ou "Só Codex". O modo "Trabalhar juntos" usa os dois.</p>
-  </section>
 
-  <section>
-    <h2>O que ele faz</h2>
-    <div class="cards">
-      <div class="card"><b>Planejar → Implementar → Testar → Revisar → Corrigir</b>O app passa o contexto certo entre as IAs e roda no máximo uma rodada automática de correção.</div>
-      <div class="card"><b>Nuvem neural ao vivo</b>Clique em qualquer etapa para ver quem fez, o que recebeu, os arquivos alterados e os testes.</div>
-      <div class="card"><b>Você no controle</b>As aprovações aparecem no chat. Você pode Parar e Retomar a qualquer momento, e o app não publica jogos nem sobrescreve cenas sem perguntar.</div>
-      <div class="card"><b>Roblox Studio e Blender</b>Se você já usa os servidores MCP dessas ferramentas, os agentes conseguem usá-las durante as etapas.</div>
-    </div>
-  </section>
+    <section id="tarefa-real" aria-labelledby="t-real">
+      <h2 id="t-real">Uma tarefa real, de ponta a ponta</h2>
+      <p class="sub"><span class="selo real">resultado real</span> Executado em 30/11/2026 com Selecktus 0.4.0-beta.2, Claude Code 2.1.330 e codex-cli 0.167.0-alpha.3.2, no projeto de exemplo <a href="https://github.com/Imacse/selecktus/tree/main/exemplos/calculadora"><code>exemplos/calculadora</code></a>. O texto abaixo foi copiado do registro da execução, sem edição. Para reproduzir, siga o README do exemplo.</p>
+      <p class="pedido"><b>Pedido:</b> Corrija o bug em media() de calc.py: ela só considera os dois primeiros valores. Rode os testes de test_calc.py.</p>
+      <div class="fluxo">
+        <div class="passo"><small>Planejar</small><b class="ag-claude">Claude</b></div>
+        <div class="passo"><small>Implementar</small><b class="ag-codex">Codex</b></div>
+        <div class="passo"><small>Testar</small><b class="ag-codex">Codex</b></div>
+        <div class="passo"><small>Revisar (somente leitura)</small><b class="ag-claude">Claude</b></div>
+      </div>
+      <div class="grade2">
+        <div>
+          <div class="cartao"><h3><span>Diff aplicado</span><span class="meta" style="margin:0">1 file changed, 1 insertion(+), 1 deletion(-)</span></h3><pre class="diff" aria-label="Diff"><span class="d-arq">--- a/calc.py</span><span class="d-arq">+++ b/calc.py</span><span class="d-hunk">@@ -15,4 +15,4 @@ def media(valores):</span><span class="d-ctx">     &quot;&quot;&quot;Média aritmética de uma lista de números.&quot;&quot;&quot;</span><span class="d-ctx">     if not valores:</span><span class="d-ctx">         raise ValueError(&quot;lista vazia&quot;)</span><span class="d-del">-    return soma(valores[0], valores[1]) / len(valores)</span><span class="d-add">+    return sum(valores) / len(valores)</span></pre></div>
+          <figure style="margin-top:18px">
+        <div class="shot"><img src="media/execucao-diff.png" width="688" height="889" loading="lazy" alt="A mesma tarefa na aba Execução: arquivo alterado, diff, testes e parecer aprovado do revisor."></div>
+        <figcaption>A mesma tarefa na aba Execução: arquivos alterados, diff, testes e parecer do revisor (captura real, 0.4.0-beta.2).</figcaption>
+      </figure>
+        </div>
+        <div>
+          <div class="cartao testes"><h3><span>Testes</span><span class="meta" style="margin:0">rodados por Codex</span></h3><div class="t-ok">✓ Python do Blender -m unittest -v test_calc.py</div><div class="t-ok">✓ Python do Blender - (asserções de media() e compilação em memória)</div><div class="t-ok">✓ git diff --check HEAD</div><div class="t-ok">✓ git diff --stat HEAD</div><div class="t-ok">✓ git diff HEAD</div><div class="t-ok">✓ git status --short</div><div class="t-nao">– não rodou: py -m unittest -v test_calc.py: O lançador py estava indisponível. A suíte foi executada com o Python do Blender.</div><div class="t-nao">– não rodou: Lint dedicado: O projeto não tem configuração de lint e ruff, flake8 e pylint não estavam no PATH.</div><div class="t-nao">– não rodou: Build: O projeto não define uma etapa de build. A compilação em memória passou.</div></div>
+          <div class="cartao" style="margin-top:18px"><h3><span>Parecer do revisor · Claude</span><span class="veredito aprovado">Aprovado</span></h3><div class="parecer"><p>Revisão concluída. A correção está certa e atende a todos os critérios de aceitação. Não encontrei nenhum problema concreto.</p><p><b>Como verifiquei</b> (só leitura; usei <code>-B</code> para não gerar <code>__pycache__</code>):</p><ul><li><b>Testes:</b> <code>py -B -m unittest -v test_calc.py</code> rodou 5 testes e terminou com <code>OK</code>. Aqui o lançador <code>py</code> funcionou, então o passo 4 do plano foi cumprido com o comando previsto, ao contrário do que a implementação registrou.</li><li><b>Valores de <code>media()</code> conferidos à mão:</b></li></ul><table><tr><th>Chamada</th><th>Resultado</th></tr><tr><td><code>media([5])</code></td><td><code>5.0</code>, sem <code>IndexError</code></td></tr><tr><td><code>media([1, 2, 3])</code></td><td><code>2.0</code></td></tr><tr><td><code>media([2, 4])</code></td><td><code>3.0</code></td></tr><tr><td><code>media([1, 2, 3, 4])</code></td><td><code>2.5</code></td></tr></table><p>Todos são iguais aos valores esperados.</p><ul><li><b>Lista vazia:</b> <code>media([])</code> continua lançando <code>ValueError(&quot;lista vazia&quot;)</code> com a mensagem original, e o teste <code>test_media_vazia</code> passa.</li><li><b>Escopo do diff:</b> <code>git status</code> e <code>git diff --stat</code> mostram só <code>calc.py</code> alterado, com 1 linha trocada dentro de <code>media</code>. <code>soma</code>, <code>divide</code> e <code>test_calc.py</code> estão intactos.</li></ul><p>Agora <code>soma</code> não é mais usada dentro de <code>media</code>, mas continua no arquivo e é testada, então nada quebra.</p></div></div>
+        </div>
+      </div>
+      <p class="nota"><b>Os papéis podem ser invertidos.</b> Por padrão o Claude planeja e revisa e o Codex implementa e testa. Um clique em “⇄ Inverter” troca os papéis. O revisor nunca escreve no projeto: enquanto ele revisa, a escrita fica travada, e uma correção só começa depois do parecer. Se a revisão apontar problema concreto, o implementador corrige e os testes rodam de novo, no máximo uma rodada automática por padrão.</p>
+    </section>
 
-  <section>
-    <p class="aviso">O Selecktus roda no seu PC e conversa só com os CLIs oficiais da Anthropic e da OpenAI, usando a sua conta. O app não coleta nenhum dado.</p>
-  </section>
+    <section id="demonstracao" aria-labelledby="t-demo">
+      <h2 id="t-demo">Demonstração</h2>
+      <p class="sub">Visão geral do Selecktus em 1min45s. O vídeo só carrega quando você clica em reproduzir.</p>
+      <div class="video">
+        <video controls preload="none" poster="media/capa-demo.jpg" width="1920" height="1080" playsinline>
+          <source src="media/selecktus-demo.mp4" type="video/mp4">
+          Seu navegador não reproduz vídeo MP4. <a href="media/selecktus-demo.mp4">Baixe o vídeo</a>.
+        </video>
+      </div>
+    </section>
+
+    <section id="recursos" aria-labelledby="t-rec">
+      <h2 id="t-rec">Além da revisão cruzada</h2>
+      <p class="sub">Recursos da 0.4.0-beta.2 <span class="selo beta">beta</span>. Na 0.3.1 estável estão o mapa 3D e as integrações por MCP; o ditado por voz chega com a beta.</p>
+      <div class="recursos">
+        <div class="recurso">
+          <img src="media/mapa.png" width="1120" height="889" alt="Mapa do projeto: cérebro 3D com as pastas reais do projeto ligadas às subpastas e a tabela Projetos ao lado." loading="lazy">
+          <h3>Mapa 3D do projeto</h3>
+          <p>Um cérebro 3D translúcido mostra as pastas reais do projeto como neurônios ligados às subpastas, sincronizados com a árvore de arquivos. Arraste para girar. O Modo leve reduz o custo de renderização.</p>
+        </div>
+        <div class="recurso">
+          <img src="media/voz.png" width="480" height="889" alt="Barra de voz do Selecktus com as opções: palavra de ativação, resposta falada e aviso de transcrição local." loading="lazy">
+          <h3>Ditado por voz em português <span class="selo beta">beta</span></h3>
+          <p>Fale com o botão do microfone ou com <b>Ctrl+Alt+V</b>. O texto aparece na caixa de mensagem para você corrigir antes de enviar. A transcrição roda localmente (Vosk): nenhum áudio sai do PC nem é salvo. A ativação pela palavra “Selecktus” é opcional e vem desligada. Ações como publicar, instalar ou apagar pedem confirmação.</p>
+        </div>
+        <div class="recurso">
+          <img src="media/mcp.png" width="635" height="557" alt="Painel Agentes e ferramentas com o status do Roblox Studio e do Blender para cada CLI." loading="lazy">
+          <h3>Roblox Studio e Blender</h3>
+          <p>Se os seus CLIs já têm os servidores MCP do Roblox Studio ou do Blender, os agentes os usam durante as etapas, e o app mostra o status de cada conexão. Publicar o jogo ou sobrescrever uma cena existente sempre pede aprovação.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="baixar" aria-labelledby="t-baixar">
+      <h2 id="t-baixar">Baixar</h2>
+      <div class="baixar-grade">
+        <div class="cartao">
+          <h3><span>Selecktus <span id="versao-estavel">0.3.1</span></span><span class="selo estavel">estável · pública</span></h3>
+          <a class="btn prim" id="baixar-estavel" href="https://github.com/Imacse/selecktus/releases/download/v0.3.1/Selecktus-Setup-0.3.1-x64.exe">Baixar para Windows (x64)</a>
+          <ul>
+            <li>Arquivo: <code id="arquivo-estavel">Selecktus-Setup-0.3.1-x64.exe</code></li>
+            <li><a id="notas-estavel" href="https://github.com/Imacse/selecktus/releases/tag/v0.3.1">Notas da release</a> · <a id="sha-estavel" href="https://github.com/Imacse/selecktus/releases/download/v0.3.1/SHA256SUMS.txt">SHA-256 (SHA256SUMS.txt)</a></li>
+            <li>Inclui o mapa 3D, os modos de trabalho, a revisão cruzada e as integrações por MCP.</li>
+          </ul>
+        </div>
+        <div class="cartao">
+          <h3><span>Selecktus 0.4.0-beta.2</span><span class="selo beta">beta</span></h3>
+          <p class="meta" style="margin:0"><b>Ainda não publicada:</b> esta beta existe só como build local de teste. A versão pública para download é a estável.</p>
+          <ul>
+            <li>Novidades: a aba Execução (diff, testes, parecer do revisor, quem pode escrever), o ditado por voz local e o cérebro otimizado.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="req">
+        <div><b>Sistema</b><br>Windows 10 ou 11, 64 bits. Instala só para o seu usuário, sem administrador.</div>
+        <div><b>Claude Code</b> (opcional)<br><code>irm https://claude.ai/install.ps1 | iex</code><br>Depois: <code>claude auth login</code></div>
+        <div><b>OpenAI Codex</b> (opcional)<br><code>npm install -g @openai/codex</code><br>Depois: <code>codex login</code></div>
+      </div>
+      <p class="nota">Basta um dos agentes para os modos “Só Claude” ou “Só Codex”. A revisão cruzada precisa dos dois. Cada pessoa usa a própria conta; o Selecktus não traz credenciais. O instalador ainda não é assinado: se o SmartScreen avisar, clique em “Mais informações” e depois em “Executar assim mesmo”.</p>
+    </section>
+  </main>
 
   <footer>Selecktus · <a href="https://github.com/Imacse/selecktus">código-fonte</a> · <a href="https://github.com/Imacse/selecktus/releases">todas as versões</a></footer>
-</main>
-
+</div>
 <script>
-// Aponta o botão para o instalador da release mais recente (cai no link fixo acima se a API não responder).
+// Melhoria opcional: se a API do GitHub responder, aponta para a release estável mais recente.
+// Sem JavaScript ou sem API, os links estáticos acima (gerados no build da página) continuam válidos.
 (async () => {
   try {
     const r = await fetch("https://api.github.com/repos/Imacse/selecktus/releases/latest", { headers: { Accept: "application/vnd.github+json" } });
     if (!r.ok) return;
     const rel = await r.json();
-    const a = (rel.assets || []).find((x) => /^Selecktus-Setup-.*-x64\.exe$/.test(x.name));
-    if (!a) return;
-    document.getElementById("baixar").href = a.browser_download_url;
-    document.getElementById("versao").textContent = (rel.tag_name || "").replace(/^v/, "");
-    document.getElementById("arquivo").textContent = a.name;
-    document.getElementById("tamanho").textContent = "~" + Math.round(a.size / 1048576) + " MB";
-    document.getElementById("notas").href = rel.html_url;
+    const exe = (rel.assets || []).find((a) => /^Selecktus-Setup-.*-x64\.exe$/.test(a.name));
+    if (!exe || rel.prerelease) return;
+    const v = (rel.tag_name || "").replace(/^v/, "");
+    for (const id of ["baixar-topo", "baixar-estavel"]) document.getElementById(id).href = exe.browser_download_url;
+    for (const id of ["versao-topo", "versao-estavel"]) document.getElementById(id).textContent = v;
+    document.getElementById("arquivo-estavel").textContent = exe.name;
+    document.getElementById("notas-estavel").href = rel.html_url;
+    const sha = (rel.assets || []).find((a) => a.name === "SHA256SUMS.txt");
+    if (sha) document.getElementById("sha-estavel").href = sha.browser_download_url;
   } catch {}
-})();
-
-// Fundo: nuvem de neurônios discreta.
-(() => {
-  const c = document.getElementById("ceu"), ctx = c.getContext("2d");
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  let W, H, pts = [];
-  function tam() {
-    W = c.width = innerWidth; H = c.height = innerHeight;
-    let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-    pts = Array.from({ length: Math.min(110, Math.round(W * H / 14000)) }, () => ({ x: r() * W, y: r() * H, z: r(), f: r() * 6.28 }));
-  }
-  addEventListener("resize", tam); tam();
-  (function q(t) {
-    t /= 1000; ctx.clearRect(0, 0, W, H);
-    const g = ctx.createRadialGradient(W * .7, H * .3, 0, W * .7, H * .3, Math.max(W, H) * .6);
-    g.addColorStop(0, "rgba(60,40,140,.35)"); g.addColorStop(1, "rgba(7,10,18,0)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
-      const a = pts[i], b = pts[j], d = Math.hypot(a.x - b.x, a.y - b.y);
-      if (d < 120) { ctx.strokeStyle = `rgba(120,140,240,${(1 - d / 120) * .15})`; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
-    }
-    for (const p of pts) { ctx.fillStyle = `rgba(160,178,255,${.2 + p.z * .5 * (.5 + .5 * Math.sin(t * 1.2 + p.f))})`; ctx.beginPath(); ctx.arc(p.x, p.y, .8 + p.z * 1.4, 0, 6.283); ctx.fill(); }
-    requestAnimationFrame(q);
-  })(0);
 })();
 </script>
 </body>

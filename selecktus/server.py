@@ -148,7 +148,11 @@ class App:
             self.bus.emit("config", cfg)
             return cfg
         if path == "/api/pasta":
-            p = os.path.abspath(os.path.expanduser(str(body.get("pasta", "")).strip().strip('"')))
+            bruto = str(body.get("pasta", "")).strip().strip('"')
+            if not bruto or not os.path.isabs(os.path.expanduser(bruto)):
+                # nunca resolve pasta vazia/relativa para a pasta atual do serviço
+                raise ValueError("Informe o caminho completo da pasta do projeto.")
+            p = os.path.abspath(os.path.expanduser(bruto))
             if not os.path.isdir(p):
                 raise ValueError("Pasta não encontrada: " + p)
             cfg["pasta"] = p

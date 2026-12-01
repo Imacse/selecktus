@@ -205,6 +205,23 @@ e o instalador NSIS (electron-builder) em `release/Selecktus-Setup-<versão>-x64
 nenhum dado do usuário, sessão, credencial ou configuração de MCP. Os dados de cada pessoa ficam no `%APPDATA%\Selecktus`
 dela. A versão fica em `selecktus/__init__.py`.
 
+## Página de download (docs/)
+
+A página (`docs/index.html`, publicada no GitHub Pages) é gerada a partir de `packaging/pagina/modelo.html`.
+
+```powershell
+py packaging\gerar_pagina.py --estavel 0.3.1 --beta 0.4.0-beta.2 --tarefa <tarefa.json> --clis "Claude Code 2.1.330 e codex-cli 0.167.0-alpha.3.2"
+```
+
+- **Links estáticos:** os links de download, das notas e do SHA-256 são gravados direto no HTML. Assim funcionam sem
+  JavaScript e sem a API do GitHub. O JavaScript só atualiza os links se a API indicar uma release estável mais nova.
+- **Beta publicada:** use `--beta-publicada` quando a beta virar uma pre-release pública. Sem a opção, a página avisa
+  que a beta é só um build local.
+- **Tarefa real:** `--tarefa` é o JSON salvo pelo Selecktus de uma execução real. A página copia dele o pedido, os
+  agentes, o diff, os testes e o parecer, sem editar. A demonstração usa o projeto `exemplos/calculadora`.
+- **Capturas:** as capturas em `docs/media` vêm do próprio app, pelo modo de capturas do Electron
+  (`SELECKTUS_CAPTURAS=<roteiro.json>`).
+
 ## Estrutura
 
 ```

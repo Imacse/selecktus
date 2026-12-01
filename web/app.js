@@ -222,6 +222,8 @@ function renderExecucao() {
     el("div", { class: "exec-acoes" }, el("span", { class: "chip", text: TSTATUS[t.status] || t.status }),
       el("button", { class: "perigo mini", disabled: !rodando, onclick: () => api("/api/parar") }, "Parar"),
       ["interrompida", "pausada", "erro"].includes(t.status) && !pendentes.length ? el("button", { class: "sec mini", onclick: () => api("/api/retomar", { tarefa: t.id }) }, "Retomar") : null)));
+  const esc = quemEscreve(t);
+  box.append(el("div", { class: "exec-escrita " + esc.cls, role: "status" }, el("b", { text: esc.cls === "escrita" ? "✎ " : "🔒 " }), esc.texto));
   // aprovações pendentes
   for (const ap of pendentes) {
     box.append(el("div", { class: "exec-aprov", role: "alert" }, el("b", { text: "Aprovação pendente" }), el("p", { text: ap.texto }),
@@ -258,15 +260,82 @@ function renderExecucao() {
     lista.append(card);
   }
   box.append(el("section", { class: "exec-sec" }, el("h4", { text: "Etapas" }), lista));
-  // resultado
+
+  // arquivos alterados (resumo final ou, durante a tarefa, a soma das etapas de escrita)
   const r = t.resumo_final;
+  const mudancas = r ? r.mudancas : Object.values(Object.fromEntries(t.nodes.flatMap((n) => n.arquivos || []).map((c) => [c.caminho, c])));
+  box.append(el("section", { class: "exec-sec" }, el("h4", { text: `Arquivos alterados (${mudancas.length})` }),
+    mudancas.length ? el("ul", { class: "exec-arquivos" }, mudancas.slice(0, 60).map((c) => el("li", {}, el("span", { class: "tag-mud " + c.tipo, text: c.tipo }), " ", el("code", { text: c.caminho }))))
+      : el("p", { class: "dica", text: rodando ? "Nenhum arquivo alterado até agora." : "Nenhum arquivo do projeto foi alterado." })));
+
+  // diff (resumo final; durante a tarefa, abra a etapa de escrita para ver o diff dela)
+  const secDiff = el("section", { class: "exec-sec" }, el("h4", { text: "Diff" }));
+  if (r && r.diff) secDiff.append(blocoDiff(r.diff, r.diffstat));
+  else if (r && mudancas.length) secDiff.append(el("p", { class: "dica", text: "Sem diff: a pasta não é um repositório Git. A lista acima mostra o que mudou." }));
+  else {
+    const comDiff = t.nodes.filter((n) => n.tem_diff);
+    secDiff.append(comDiff.length
+      ? el("div", { class: "opcoes" }, comDiff.map((n) => el("button", { class: "sec mini", onclick: () => selecionar(n.id) }, `Ver diff de ${n.titulo}`)))
+      : el("p", { class: "dica", text: "O diff aparece aqui quando uma etapa de escrita alterar arquivos." }));
+  }
+  box.append(secDiff);
+
+  // testes executados, por rodada
+  const rodadas = t.nodes.filter((n) => n.tipo === "testar" && n.testes);
+  const secTestes = el("section", { class: "exec-sec" }, el("h4", { text: "Testes" }));
+  if (!rodadas.length) secTestes.append(el("p", { class: "dica", text: t.nodes.some((n) => n.tipo === "testar") ? "Aguardando o resultado dos testes…" : "Nenhum teste registrado ainda." }));
+  for (const n of rodadas) {
+    const tt = n.testes, lista2 = (k) => (tt[k] || []).map((x) => (typeof x === "string" ? x : `${x.item}: ${x.motivo}`));
+    secTestes.append(el("div", { class: "exec-testes" }, el("div", { class: "meta" }, `${n.titulo} · `, el("span", { class: "ag " + n.agente, text: NOME[n.agente] || n.agente })),
+      lista2("passou").map((x) => el("div", { class: "t-ok", text: "✓ " + x })),
+      lista2("falhou").map((x) => el("div", { class: "t-falha", text: "✗ " + x })),
+      lista2("nao_rodou").map((x) => el("div", { class: "t-nao", text: "– não rodou: " + x }))));
+  }
+  box.append(secTestes);
+
+  // parecer do revisor (última revisão)
+  const rev = [...t.nodes].reverse().find((n) => n.tipo === "revisar");
+  if (rev) {
+    const er = rev.estruturado || {};
+    const sec = el("section", { class: "exec-sec" }, el("h4", {}, "Parecer do revisor ", el("span", { class: "ag " + rev.agente, text: "· " + (NOME[rev.agente] || rev.agente) + " (somente leitura)" })));
+    if (er.veredito) {
+      sec.append(el("p", {}, el("span", { class: "veredito " + er.veredito, text: er.veredito === "aprovado" ? "Aprovado" : "Pede mudanças" }),
+        (er.problemas || []).length ? ` · ${er.problemas.length} apontamento(s)` : " · nenhum problema apontado"));
+      if ((er.problemas || []).length) sec.append(el("ul", {}, er.problemas.map((p) => el("li", {}, el("b", { text: `[${p.gravidade || "?"}] ` }), p.arquivo ? el("code", { text: p.arquivo + " " }) : "", p.descricao || "", p.sugestao ? el("div", { class: "dica", text: "Sugestão: " + p.sugestao }) : ""))));
+      const texto = (rev.saida || "").replace(/```selecktus[\s\S]*?```/g, "").trim();
+      if (texto) sec.append(el("details", {}, el("summary", { text: "Ler o parecer completo" }), el("pre", { class: "exec-parecer", text: texto })));
+    } else sec.append(el("p", { class: "dica", text: rev.estado === "em_execucao" ? "O revisor está analisando o diff e os testes…" : "Parecer ainda não disponível." }));
+    box.append(sec);
+  }
+
+  // resultado e pendências
   if (r) {
     const sec = el("section", { class: "exec-sec exec-res" }, el("h4", { text: "Resultado" }));
     sec.append(el("p", {}, r.veredito ? `Revisão: ${r.veredito === "aprovado" ? "aprovada" : "pede mudanças"}. ` : "", `${r.mudancas.length} arquivo(s) alterado(s). Testes: rodou ${r.testes.rodou.length}, passou ${r.testes.passou.length}, falhou ${r.testes.falhou.length}.`));
-    if (r.mudancas.length) sec.append(el("ul", {}, r.mudancas.slice(0, 30).map((c) => el("li", {}, el("code", { text: c.caminho }), " — " + c.tipo))));
     if (r.pendencias.length) sec.append(el("div", { class: "meta", text: "Pendências:" }), el("ul", {}, r.pendencias.map((p) => el("li", { text: p }))));
     box.append(sec);
   }
+}
+
+// quem pode escrever no projeto agora (a trava é de um escritor por vez; a revisão trava a escrita)
+function quemEscreve(t) {
+  const rodando = t.nodes.filter((n) => n.estado === "em_execucao");
+  const esc = rodando.find((n) => n.escrita);
+  if (esc) return { cls: "escrita", texto: `Escrevendo no projeto: ${NOME[esc.agente] || esc.agente} (${esc.titulo}). Os outros agentes só leem.` };
+  const rev = rodando.find((n) => n.tipo === "revisar");
+  if (rev) return { cls: "leitura", texto: `Escrita travada: ${NOME[rev.agente] || rev.agente} está revisando em somente leitura. Nenhuma correção começa até a revisão terminar.` };
+  if (rodando.length) return { cls: "leitura", texto: `${rodando.map((n) => `${NOME[n.agente] || n.agente} (${n.titulo})`).join(", ")} em somente leitura. Ninguém está escrevendo no projeto.` };
+  return { cls: "livre", texto: t.status === "executando" ? "Aguardando a próxima etapa." : "Nenhum agente está trabalhando no projeto agora." };
+}
+
+// diff colorido (texto do Git; inserido como texto, nunca como HTML)
+function blocoDiff(diff, stat) {
+  const pre = el("pre", { class: "diff" });
+  for (const linha of diff.split("\n")) {
+    const c = linha.startsWith("+++") || linha.startsWith("---") ? "d-arq" : linha.startsWith("@@") ? "d-hunk" : linha.startsWith("+") ? "d-add" : linha.startsWith("-") ? "d-del" : linha.startsWith("diff ") || linha.startsWith("index ") ? "d-meta" : "";
+    pre.append(el("span", { class: c, text: linha + "\n" }));
+  }
+  return el("div", {}, stat ? el("div", { class: "meta", text: stat.split("\n").pop() }) : null, pre);
 }
 // duração ao vivo das etapas em execução (sem redesenhar a aba inteira)
 setInterval(() => {
@@ -303,6 +372,7 @@ function renderDetalhe() {
   box.append(sec("Saída", n.saida ? el("pre", { text: n.saida }) : el("p", { class: "dica", text: n.estado === "em_execucao" ? "Em andamento — acompanhe os eventos abaixo." : "Nenhuma saída." })));
   const arq = n.arquivos || [];
   box.append(sec("Arquivos alterados", arq.length ? el("ul", {}, arq.map((a) => el("li", {}, el("code", { text: a.caminho }), " — " + a.tipo))) : el("p", { class: "dica", text: n.escrita === false ? "Etapa somente leitura." : "Nenhum." })));
+  if (n.diff) box.append(sec("Diff desta etapa (em relação ao último commit)", blocoDiff(n.diff)));
   const t = n.testes;
   if (t && Object.values(t).some((v) => v && v.length)) {
     const lst = (k, rot) => (t[k] || []).length ? el("div", {}, el("b", { text: rot + ": " }), el("ul", {}, t[k].map((x) => el("li", { text: typeof x === "string" ? x : `${x.item}: ${x.motivo}` })))) : null;

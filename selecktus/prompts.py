@@ -11,7 +11,8 @@ REGRAS = """Regras do Selecktus (obrigatórias):
   existentes ficam protegidos contra escrita durante a etapa. Se precisar fazer isso, PARE e peça aprovação incluindo no
   bloco final: "aprovacao": {"acao": "publicar" | "sobrescrever_cena", "alvo": "...", "motivo": "..."}.
 - Se uma ferramenta (Roblox Studio, Blender) estiver indisponível, diga o que não pôde ser feito em "pendencias".
-- Nunca exponha credenciais, tokens ou chaves na resposta."""
+- Nunca exponha credenciais, tokens ou chaves na resposta.
+- No Windows, se o comando `python` não existir, use o lançador `py` (ex.: `py -m unittest`)."""
 
 
 def _block(example: dict) -> str:

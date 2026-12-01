@@ -8,6 +8,7 @@ __pycache__/
 # arquivos que não fazem parte do Selecktus (gerados por outras sessões nesta pasta)
 *.png
 !web/*.png
+!docs/media/*.png
 *.luau
 animated_pets.py
 

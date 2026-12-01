@@ -11,6 +11,10 @@ import subprocess
 import threading
 
 from .util import CREATE_NO_WINDOW, clean_env, run_quick
+import tempfile
+
+# verificações de status rodam numa pasta neutra, nunca na pasta do app ou do projeto
+PASTA_NEUTRA = tempfile.gettempdir()
 
 AGENTS = ("claude", "codex")
 AGENT_LABEL = {"claude": "Claude", "codex": "Codex"}
@@ -86,13 +90,13 @@ def cli_status(agent: str) -> dict:
     if not argv:
         st["detalhe"] = f"CLI do {AGENT_LABEL[agent]} não encontrado no PATH nem nos locais padrão."
         return st
-    rc, out, err = run_quick(argv + ["--version"], timeout=30)
+    rc, out, err = run_quick(argv + ["--version"], timeout=30, cwd=PASTA_NEUTRA)
     if rc != 0:
         st["detalhe"] = "O executável existe mas não respondeu a --version: " + (err or out)[:200]
         return st
     st.update(instalado=True, caminho=argv[-1] if len(argv) == 1 else " ".join(argv), versao=out.strip().splitlines()[0] if out.strip() else "?")
     if agent == "claude":
-        rc, out, err = run_quick(argv + ["auth", "status"], timeout=30)
+        rc, out, err = run_quick(argv + ["auth", "status"], timeout=30, cwd=PASTA_NEUTRA)
         try:
             d = json.loads(out)
             st["autenticado"] = bool(d.get("loggedIn"))
@@ -102,7 +106,7 @@ def cli_status(agent: str) -> dict:
         if not st["autenticado"] and os.environ.get("ANTHROPIC_API_KEY"):
             st["autenticado"], st["metodo_auth"] = True, "ANTHROPIC_API_KEY"
     else:
-        rc, out, err = run_quick(argv + ["login", "status"], timeout=30)
+        rc, out, err = run_quick(argv + ["login", "status"], timeout=30, cwd=PASTA_NEUTRA)
         text = (out + err).strip()
         st["autenticado"] = rc == 0 and "logged in" in text.lower() and "not logged" not in text.lower()
         st["metodo_auth"] = text.splitlines()[0] if st["autenticado"] and text else None
@@ -139,7 +143,7 @@ def tool_of_server(server: str) -> str | None:
 
 
 def _claude_mcp_list(argv) -> list[dict]:
-    rc, out, err = run_quick(argv + ["mcp", "list"], timeout=90)
+    rc, out, err = run_quick(argv + ["mcp", "list"], timeout=90, cwd=PASTA_NEUTRA)
     servers = []
     for line in out.splitlines():
         m = re.match(r"^([\w.\-]+):\s+(.*?)\s+-\s+(.*)$", line.strip())
@@ -152,7 +156,7 @@ def _claude_mcp_list(argv) -> list[dict]:
 
 
 def _codex_mcp_list(argv) -> list[dict]:
-    rc, out, err = run_quick(argv + ["mcp", "list", "--json"], timeout=60)
+    rc, out, err = run_quick(argv + ["mcp", "list", "--json"], timeout=60, cwd=PASTA_NEUTRA)
     servers = []
     try:
         for s in json.loads(out):
